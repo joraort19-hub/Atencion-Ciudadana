@@ -2,8 +2,12 @@
  * CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA
  *
  * Conversación del panel con GitHub: leer archivos del repositorio, guardar cambios en un solo
- * «commit», ver cómo va la publicación y lanzarla de nuevo. Todo con el token del administrador,
- * que solo vive en la memoria de la pestaña mientras la sesión está abierta.
+ * «commit», ver cómo va la publicación y lanzarla de nuevo.
+ *
+ * Sin llave (lo normal): el panel solo LEE, como cualquier visitante de un repositorio público
+ * (GitHub permite unas 60 consultas por hora así). Para guardar, el panel entrega el archivo y el
+ * administrador lo sube con su propia cuenta de GitHub. Con llave (opcional): el token del
+ * administrador vive solo en la memoria de la pestaña y el panel guarda con un clic.
  */
 import { aBase64, deBase64 } from "./cifrado";
 
@@ -20,10 +24,13 @@ export class FallaGitHub extends Error {
   constructor(mensaje: string, readonly estado: number) { super(mensaje); }
 }
 
-function explicar(estado: number, cuerpo: { message?: string } | null, que: string): string {
+function explicar(estado: number, cuerpo: { message?: string } | null, que: string, conLlave: boolean): string {
   const m = cuerpo?.message ?? "";
   if (estado === 401) return "GitHub ya no acepta el token (venció o se revocó). Entre a «Acceso» y registre uno nuevo.";
-  if (estado === 403 && /rate limit/i.test(m)) return "GitHub pide esperar un momento por exceso de consultas. Intente de nuevo en unos minutos.";
+  if ((estado === 403 || estado === 429) && /rate limit/i.test(m)) return conLlave
+    ? "GitHub pide esperar un momento por exceso de consultas. Intente de nuevo en unos minutos."
+    : "GitHub atiende unas 60 consultas por hora sin llave y ya se usaron desde esta red. Intente de nuevo en unos minutos.";
+  if (estado === 404 && !conLlave) return `GitHub no encontró ${que}. Revise que el repositorio sea el correcto y que sea público.`;
   if (estado === 403) return `El token no tiene permiso para ${que}. En GitHub, el token debe tener «Contents: Read and write» y «Actions: Read and write» para este repositorio.`;
   if (estado === 404) return `GitHub no encontró ${que}. Revise que el repositorio sea el correcto y que el token tenga acceso a él.`;
   if (estado === 409 || estado === 422) return `GitHub no aceptó el cambio (${m || "conflicto"}). Si alguien más guardó cambios al mismo tiempo, vuelva a intentarlo.`;
@@ -32,7 +39,11 @@ function explicar(estado: number, cuerpo: { message?: string } | null, que: stri
 }
 
 export class GitHub {
+  /** Sin token («») el panel trabaja sin llave: lee lo público y los cambios se suben a mano. */
   constructor(private readonly token: string, readonly repositorio: string) {}
+
+  /** ¿Puede guardar por su cuenta? Solo con un token (opcional). */
+  get conLlave(): boolean { return Boolean(this.token); }
 
   private async pedir<T>(ruta: string, que: string, opciones: RequestInit = {}): Promise<T> {
     let respuesta: Response;
@@ -42,7 +53,7 @@ export class GitHub {
         cache: "no-store",
         headers: {
           Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${this.token}`,
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
           "X-GitHub-Api-Version": "2022-11-28",
           ...(opciones.body ? { "Content-Type": "application/json" } : {}),
           ...(opciones.headers ?? {}),
@@ -53,11 +64,23 @@ export class GitHub {
     }
     if (respuesta.status === 204) return undefined as T;
     const cuerpo = (await respuesta.json().catch(() => null)) as T & { message?: string };
-    if (!respuesta.ok) throw new FallaGitHub(explicar(respuesta.status, cuerpo, que), respuesta.status);
+    if (!respuesta.ok) throw new FallaGitHub(explicar(respuesta.status, cuerpo, que, this.conLlave), respuesta.status);
     return cuerpo;
   }
 
+  private exigirLlave(que: string): void {
+    if (!this.token) throw new FallaGitHub(`Sin llave, el panel no puede ${que} por su cuenta: hay que hacerlo desde GitHub.`, 0);
+  }
+
   private get r() { return `/repos/${this.repositorio}`; }
+
+  /** Página de GitHub para subir archivos a una carpeta (con la cuenta del administrador). */
+  enlaceSubir(carpeta: string, rama: string): string {
+    return `https://github.com/${this.repositorio}/upload/${encodeURIComponent(rama)}/${carpeta.split("/").map(encodeURIComponent).join("/")}`;
+  }
+
+  /** Página del flujo «Publicar la página» (ahí está el botón «Run workflow»). */
+  enlaceFlujo(): string { return `https://github.com/${this.repositorio}/actions/workflows/${FLUJO}`; }
 
   /** Datos del repositorio: rama principal y dirección. Sirve también para comprobar el token. */
   async repo(): Promise<{ rama: string; enlace: string; privado: boolean; nombre: string }> {
@@ -68,11 +91,20 @@ export class GitHub {
   /** Un archivo del repositorio (en la rama principal o en un commit anterior). */
   async leer(ruta: string, ref?: string): Promise<{ bytes: Uint8Array; sha: string }> {
     const q = ref ? `?ref=${encodeURIComponent(ref)}` : "";
-    const d = await this.pedir<{ sha: string; content?: string; encoding?: string }>(`${this.r}/contents/${ruta.split("/").map(encodeURIComponent).join("/")}${q}`, `el archivo «${ruta}»`);
-    if (d.encoding === "base64" && d.content) return { bytes: deBase64(d.content.replace(/\s/g, "")), sha: d.sha };
-    // Archivos de más de 1 MB: se piden por su huella.
-    const b = await this.pedir<{ content: string }>(`${this.r}/git/blobs/${d.sha}`, `el archivo «${ruta}»`);
-    return { bytes: deBase64(b.content.replace(/\s/g, "")), sha: d.sha };
+    try {
+      const d = await this.pedir<{ sha: string; content?: string; encoding?: string }>(`${this.r}/contents/${ruta.split("/").map(encodeURIComponent).join("/")}${q}`, `el archivo «${ruta}»`);
+      if (d.encoding === "base64" && d.content) return { bytes: deBase64(d.content.replace(/\s/g, "")), sha: d.sha };
+      // Archivos de más de 1 MB: se piden por su huella.
+      const b = await this.pedir<{ content: string }>(`${this.r}/git/blobs/${d.sha}`, `el archivo «${ruta}»`);
+      return { bytes: deBase64(b.content.replace(/\s/g, "")), sha: d.sha };
+    } catch (falla) {
+      // Sin llave y con las consultas del momento agotadas, el archivo se toma de la copia pública de GitHub
+      // (puede tardar unos minutos en reflejar el último cambio).
+      if (this.token || !(falla instanceof FallaGitHub) || (falla.estado !== 403 && falla.estado !== 429)) throw falla;
+      const r = await fetch(`https://raw.githubusercontent.com/${this.repositorio}/${encodeURIComponent(ref || "HEAD")}/${ruta.split("/").map(encodeURIComponent).join("/")}`, { cache: "no-store" }).catch(() => null);
+      if (!r?.ok) throw falla;
+      return { bytes: new Uint8Array(await r.arrayBuffer()), sha: "" };
+    }
   }
 
   async leerTexto(ruta: string, ref?: string): Promise<string> {
@@ -84,6 +116,7 @@ export class GitHub {
    * guardó algo mientras tanto, lo intenta una vez más sobre lo más reciente (no se pierde nada).
    */
   async guardar(archivos: { ruta: string; bytes: Uint8Array }[], mensaje: string, rama: string): Promise<{ sha: string; enlace: string }> {
+    this.exigirLlave("guardar cambios");
     const blobs = await Promise.all(archivos.map(async (a) => {
       const b = await this.pedir<{ sha: string }>(`${this.r}/git/blobs`, "guardar archivos", { method: "POST", body: JSON.stringify({ content: aBase64(a.bytes), encoding: "base64" }) });
       return { path: a.ruta, mode: "100644", type: "blob", sha: b.sha };
@@ -120,6 +153,7 @@ export class GitHub {
 
   /** Vuelve a publicar la página sin cambiar nada (por ejemplo, después de un error pasajero). */
   async publicarAhora(rama: string): Promise<void> {
+    this.exigirLlave("volver a publicar");
     await this.pedir(`${this.r}/actions/workflows/${FLUJO}/dispatches`, "lanzar la publicación", { method: "POST", body: JSON.stringify({ ref: rama }) });
   }
 

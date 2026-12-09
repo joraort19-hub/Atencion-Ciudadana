@@ -113,3 +113,14 @@ html[data-tema="gala"] .adm-menu button.activo { background: linear-gradient(180
 :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-seg-fallo { background: #3a0f18; color: #f6c9d0; }
 :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-ok, :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-estado-bien { color: #8fd8ab !important; }
 @media (prefers-reduced-motion: reduce) { .adm-girando, .adm-punto.adm-estado-curso { animation: none; } }
+
+/* Sin llave: el cambio listo para subir a GitHub con la cuenta del administrador. */
+.adm-subir { margin: 0 0 18px; padding: clamp(16px, 2.6vw, 24px); border: 2px solid var(--dorado); border-radius: 18px; background: var(--papel-ficha, var(--papel)); box-shadow: var(--sombra); }
+.adm-subir h3 { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; font-size: 1.12rem; color: var(--acento-fuerte); }
+.adm-subir .adm-explica { margin: 0 0 4px; }
+.adm-subir-pasos { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 12px; }
+.adm-subir-pasos > li { display: grid; gap: 6px; padding: 12px 14px; border: 1px solid var(--linea); border-radius: 14px; background: var(--papel); }
+.adm-subir-pasos > li > strong { color: var(--acento-fuerte); }
+.adm-subir-pasos .adm-acciones { margin: 2px 0 4px; }
+.adm-llave { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--linea); }
+.adm-llave > p { margin: 8px 0; }
