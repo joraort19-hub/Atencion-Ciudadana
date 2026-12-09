@@ -838,7 +838,7 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
     // Sin llave: se juntan los cambios (el archivo más reciente de cada ruta) hasta que se suban.
     setPendiente((p) => ({
       archivos: [...(p?.archivos ?? []).filter((a) => !archivos.some((b) => b.ruta === a.ruta)), ...archivos],
-      mensajes: [...(p?.mensajes ?? []), mensaje.replace(/^Panel: /, "")],
+      mensajes: [...(p?.mensajes ?? []), mensaje.replace(/^Panel: /, "").replace(/^./, (l) => l.toUpperCase())],
       desde: Date.now(),
     }));
     setSiguiendo(null);
