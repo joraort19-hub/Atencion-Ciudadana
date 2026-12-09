@@ -3021,7 +3021,8 @@ html.claridad {
 .pagina-ciudadano .opcion:hover,
 .pagina-ciudadano .opcion:focus-visible {
   border-color: var(--acento);
-  background: #f6eedf;
+  /* Con variable: en Noche y Gala la letra es clara y un fondo crema fijo la borraba al pasar el cursor. */
+  background: var(--opcion-cursor, #f6eedf);
 }
 
 .pagina-ciudadano .opcion:focus-visible {

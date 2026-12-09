@@ -10,6 +10,10 @@
   --papel: #fffcf7;
   --papel-ficha: #fdf8ef;
   --suave: rgba(105, 28, 50, 0.06);
+  /* Letra sobre el color de acento (botón de voz leyendo, velocidad elegida, números de pasos) y fondo de una
+     opción de trámite bajo el cursor. Los temas oscuros los cambian: ahí el acento es dorado y la letra es clara. */
+  --sobre-acento: #fff;
+  --opcion-cursor: #f6eedf;
   --rapido: 160ms;
   --radio-burbuja: 18px;
   --seguro-abajo: env(safe-area-inset-bottom, 0px);
@@ -19,7 +23,8 @@
 }
 
 @media screen {
-  :is(html[data-tema="oscuro"], html[data-tema="gala"]) { --papel-ficha: #431523; --suave: rgba(255, 230, 200, 0.06); }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) { --papel-ficha: #431523; --suave: rgba(255, 230, 200, 0.06); --sobre-acento: #2a0b14; --opcion-cursor: #4e1a2b; }
+  html[data-tema="gala"] { --opcion-cursor: #352121; }
   html[data-tema="contraste"] { --papel-ficha: #ffffff; --suave: transparent; }
 }
 
@@ -78,6 +83,9 @@ kbd {
 /* ------------------------------------------------------------------ barra */
 .barra { padding-left: max(18px, var(--seguro-izq)); padding-right: max(18px, var(--seguro-der)); gap: 12px; }
 .barra-enlaces { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+/* Aquí la barra solo lleva WhatsApp y «Más»: no hace falta deslizarlos de lado. Con el «overflow: auto» de la
+   2.1 (pensado para una barra con muchos enlaces), el menú «Más» quedaba recortado y en la computadora no se veía. */
+@media (min-width: 901px) { .barra-enlaces { overflow: visible; } }
 .barra-ajustes { display: flex; align-items: center; gap: 6px; }
 .barra-ajustes .barra-tema { margin-left: 0; }
 .barra .barra-ajustes .tema-boton { border-radius: 999px; }
@@ -639,11 +647,11 @@ html, body { touch-action: manipulation; }
 }
 .boton-voz:hover { background: var(--suave); border-color: var(--acento); }
 .boton-voz:focus-visible { outline: 3px solid var(--dorado); outline-offset: 2px; }
-.boton-voz.activo { background: var(--acento); border-color: var(--acento); color: #fff; }
+.boton-voz.activo { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
 .boton-voz.destacado { min-height: 52px; padding: 0 22px; font-size: 1.05rem; box-shadow: 0 8px 22px rgba(105, 28, 50, 0.18); }
 .boton-voz.compacto { min-height: 28px; width: 28px; padding: 0; justify-content: center; border-width: 1px; border-color: var(--linea); color: var(--tinta-suave); background: transparent; }
 .boton-voz.compacto:hover { color: var(--acento); border-color: var(--dorado); }
-.boton-voz.compacto.activo { color: #fff; background: var(--acento); border-color: var(--acento); }
+.boton-voz.compacto.activo { color: var(--sobre-acento); background: var(--acento); border-color: var(--acento); }
 .turno-hora .voz-controles { margin-left: 6px; }
 .voz-error { font-size: 0.8rem; color: var(--acento); }
 /* Ondas que se mueven mientras habla. */
@@ -668,7 +676,7 @@ html, body { touch-action: manipulation; }
 .voz-panel .voz-campo select { width: 100%; min-height: 44px; font-weight: 400; }
 .voz-velocidad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
 .voz-velocidad button { min-height: 44px; border: 1px solid var(--linea); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
-.voz-velocidad button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: #fff; }
+.voz-velocidad button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: var(--sobre-acento); }
 .voz-probar { width: 100%; margin-top: 12px; }
 .voz-nota { margin: 10px 0 0; color: var(--tinta-suave); font-size: 0.8rem; line-height: 1.4; }
 @media print { .voz-controles, .ficha-escuchar, .selector-voz { display: none !important; } }
@@ -695,7 +703,7 @@ html, body { touch-action: manipulation; }
 .pasos-instalar li { position: relative; padding-left: 44px; line-height: 1.5; counter-increment: paso; }
 .pasos-instalar li::before {
   content: counter(paso); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
-  background: var(--acento); color: #fff; font-weight: 800; box-shadow: 0 0 0 3px rgba(188, 149, 92, 0.35);
+  background: var(--acento); color: var(--sobre-acento); font-weight: 800; box-shadow: 0 0 0 3px rgba(188, 149, 92, 0.35);
 }
 .icono-compartir-ios { display: inline-block; vertical-align: -5px; margin: 0 2px; color: #0a84ff; }
 .nota-instalar { margin: 16px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--suave); color: var(--tinta-suave); font-size: 0.9rem; }
