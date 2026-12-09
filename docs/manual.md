@@ -26,23 +26,23 @@ Todo se hace desde el navegador, en github.com y en la propia página. No hace f
 
 ---
 
-## 2. Configurar el panel de administración (una sola vez)
+## 2. Entrar al panel de administración (sin llave)
 
-El panel de administración no tiene un enlace a la vista: se abre por el **acceso reservado** que se le indicó al administrador, y pide **usuario y contraseña**. Si alguien escribe la dirección del panel a mano, la página lo regresa al inicio.
+El panel de administración no tiene un enlace a la vista: se abre por el **acceso reservado** que se le indicó al administrador, y pide solo **usuario y contraseña**. No hace falta ninguna llave (token) de GitHub. Si alguien escribe la dirección del panel a mano, la página lo regresa al inicio.
 
-El panel guarda los cambios directamente en su repositorio de GitHub. Para eso necesita un **token**: un permiso que usted crea en GitHub y que solo sirve para este repositorio. El panel lo guarda **cifrado** con su usuario y contraseña; sin ellos no sirve de nada.
+**2.1 Cómo se guardan los cambios.** La página no tiene servidor, así que el panel no escribe en GitHub por su cuenta: prepara el archivo y usted lo sube con su propia cuenta de GitHub. Al guardar aparece el recuadro **«Listo para publicar: falta subirlo a GitHub»** con tres pasos:
 
-**2.1 Crear el token.** La primera vez que entre con su usuario y contraseña, el panel muestra «Conecte el panel con su repositorio» con el enlace directo. En GitHub:
+1. **Descargue** el archivo (por ejemplo `catalogo.xlsx` o `textos.json`).
+2. **Abrir GitHub en «carpeta»** abre GitHub justo en la carpeta correcta (con la sesión de su cuenta).
+3. **Arrastre** el archivo a esa página (o use *choose your files*) y presione el botón verde **Commit changes**.
 
-1. **Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token.**
-2. Nombre: «Panel Atención Ciudadana». Vencimiento: un año (anote la fecha).
-3. **Repository access › Only select repositories** y marque solo este repositorio.
-4. **Permissions › Repository permissions:** **Contents: Read and write** y **Actions: Read and write**.
-5. **Generate token**, cópielo y péguelo en el panel (el nombre del repositorio ya viene escrito). Puede anotar cuándo vence el token: el panel le avisará tres semanas antes. Pulse **Guardar y entrar**.
+Después pulse **Ya lo subí**: el panel le avisa cuando la página quedó publicada (uno o dos minutos). Si hace varios cambios antes de subirlos, el recuadro los junta. Si su equipo le cambió el nombre al descargar (por ejemplo `catalogo (1).xlsx`), súbalo así: la publicación lo acomoda con el nombre de siempre. **Descartar** quita los cambios que todavía no subió.
 
-**2.2 Desde cualquier equipo.** El token queda guardado cifrado en el repositorio: en adelante, en cualquier equipo basta con el acceso reservado y su usuario y contraseña. Tras cinco intentos fallidos, el panel hace esperar antes de dejar intentar de nuevo, y la sesión se cierra sola después de 30 minutos sin uso. Al pulsar **Salir**, el panel vuelve a quedar oculto.
+**2.2 Primera vez o contraseña olvidada.** Si no existe el acceso, el panel muestra «Configurar el panel de administración»: elija usuario y contraseña (al menos 12 caracteres, con letras y números, sin contener el usuario) y suba el archivo `acceso.json` que le entrega, en la carpeta `contenido`. Tras cinco intentos fallidos, el panel hace esperar antes de dejar intentar de nuevo. Al pulsar **Salir**, el panel vuelve a quedar oculto; si hay cambios sin subir, primero lo avisa.
 
-**2.3 Cambiar la contraseña.** En **Acceso**: la contraseña actual y la nueva (al menos 12 caracteres, con letras y números, sin contener el usuario).
+**2.3 Cambiar la contraseña.** En **Acceso**: la contraseña actual y la nueva. El panel le entrega el `acceso.json` nuevo; la contraseña nueva vale en cuanto lo suba.
+
+**2.4 Guardar con un clic (opcional).** Si prefiere no descargar ni subir archivos, en **Acceso › Guardar con un clic** puede registrar una llave (token) de GitHub: *Settings › Developer settings › Personal access tokens › Fine-grained tokens › Generate new token*, solo para este repositorio, con **Contents: Read and write** y **Actions: Read and write**. La llave se guarda cifrada con su contraseña; úsela solo con una contraseña larga (16 caracteres o más). Desde ahí mismo se renueva o se quita. Si la llave vence, el panel sigue funcionando sin llave.
 
 ---
 
@@ -50,16 +50,16 @@ El panel guarda los cambios directamente en su repositorio de GitHub. Para eso n
 
 | Sección | Qué hace |
 |---|---|
-| **Resumen** | Trámites publicados, fecha del catálogo, precisión del asistente y cómo terminó la última publicación. **Publicar de nuevo** relanza la publicación sin cambiar nada. |
+| **Resumen** | Trámites publicados, fecha del catálogo, precisión del asistente y cómo terminó la última publicación. **Publicar de nuevo** abre GitHub para relanzar la publicación sin cambiar nada (ahí pulse **Run workflow**). |
 | **Catálogo (Excel)** | **Descargar el Excel actual** para trabajarlo en su computadora y **Subir un Excel nuevo**. Antes de guardarlo, el panel lo revisa con las mismas reglas que la publicación y le muestra los errores con su hoja y renglón. |
-| **Trámites** y **Áreas** | Buscar un registro, corregir sus campos y guardar. El cambio se aplica al Excel del repositorio. |
+| **Trámites** y **Áreas** | Buscar un registro, corregir sus campos y guardar. El cambio se aplica al Excel, que el panel le entrega para subirlo. |
 | **Textos y datos** | Nombre y saludos del asistente, lo más consultado, WhatsApp y demás datos generales. |
-| **Historial** | Cada cambio del catálogo y de los textos, con quién y cuándo. **Descargar** trae esa versión; **Restaurar** la vuelve a publicar. |
-| **Acceso** | Cambiar la contraseña, registrar un token nuevo cuando venza y cerrar la sesión. |
+| **Historial** | Cada cambio del catálogo y de los textos, con quién y cuándo. **Descargar** trae esa versión; **Restaurar** la prepara para volver a publicarla. |
+| **Acceso** | Cambiar la contraseña, cerrar la sesión y, si quiere, registrar la llave opcional para guardar con un clic. |
 
-Cada vez que guarda, aparece el seguimiento de la publicación: **Guardado en GitHub › Publicando › ¡Publicado!** En uno o dos minutos la página ya tiene los cambios. Los equipos que la tengan abierta se actualizan solos y avisan «Se actualizó el catálogo de trámites».
+Cuando sube el archivo y pulsa **Ya lo subí**, aparece el seguimiento de la publicación: **Publicando › ¡Publicado!** En uno o dos minutos la página ya tiene los cambios. Los equipos que la tengan abierta se actualizan solos y avisan «Se actualizó el catálogo de trámites»; si cambió la página misma, se actualizan solos al cambiar de pantalla o al dejar la pestaña.
 
-**¿Olvidó la contraseña?** No se puede recuperar. En GitHub, borre el archivo `contenido/acceso.json`; al abrir el panel por el acceso reservado aparecerá «Configurar el panel de administración» para elegir usuario y contraseña nuevos con un token nuevo.
+**¿Olvidó la contraseña?** No se puede recuperar. En GitHub, abra `contenido/acceso.json`, bórrelo (*… › Delete file › Commit changes*) y, al abrir el panel por el acceso reservado, aparecerá «Configurar el panel de administración» para elegir usuario y contraseña nuevos (paso 2.2).
 
 ---
 
@@ -134,16 +134,19 @@ No se borra nada: la versión equivocada queda en el historial por si hace falta
 | La pestaña **Actions** no muestra «Publicar la página» | No se subió la carpeta `.github`. Súbala (paso 1.3). |
 | La ejecución termina en rojo por el Excel | Abra la ejecución: el resumen dice la hoja, el renglón y qué corregir. |
 | La dirección da «404» | La primera publicación aún no termina, o Pages no está encendido. Espere a que **Actions** termine en verde. |
-| El panel dice que GitHub ya no acepta el token | Venció o se revocó. Al entrar, el panel pide uno nuevo (paso 2.1). |
+| Subí el archivo y la página no cambió | Revise en **Actions** que la publicación haya terminado en verde. Si terminó en rojo, el resumen dice qué corregir. Asegúrese de haberlo subido en la carpeta que indicó el panel. |
+| El panel dice que GitHub atiende 60 consultas por hora | Sin llave, GitHub limita las consultas desde una misma red. Espere unos minutos. |
+| La llave opcional dejó de servir | Venció o se revocó: el panel sigue sin llave; puede registrar otra en **Acceso** (paso 2.4). |
 | No se oye la lectura en voz | Suba el volumen y quite el modo silencio. Si el equipo no tiene voces en español, instálelas (Windows: *Configuración › Hora e idioma › Voz*; Android: *Configuración › Salida de texto a voz*; iPhone: *Ajustes › Accesibilidad › Contenido leído › Voces*). |
-| Un equipo sigue mostrando lo anterior | Recargue la página; los cambios llegan solos en uno o dos minutos. |
+| Un equipo sigue mostrando lo anterior | Recargue la página o pulse **Actualizar** en el aviso de versión nueva; desde esta versión, los cambios de la página se aplican solos al cambiar de pantalla. |
 
 ---
 
 ## 9. Seguridad y privacidad
 
-- **Ni la contraseña ni el token quedan a la vista.** De su usuario y contraseña se deriva una clave (PBKDF2-SHA256, un millón de vueltas) que solo sirve para comprobarlos y para cifrar el token con AES-GCM de 256 bits. El token solo vive descifrado en la memoria de la pestaña mientras la sesión está abierta.
+- **Sin llave no hay nada que robar.** El panel solo lee el repositorio público; publicar siempre pasa por su cuenta de GitHub, que es quien decide quién puede subir archivos.
+- **La contraseña no queda a la vista.** De su usuario y contraseña se deriva una clave (PBKDF2-SHA256, un millón de vueltas) que solo sirve para comprobarlos y, si usa la llave opcional, para cifrarla con AES-GCM de 256 bits.
 - **Use una contraseña difícil de adivinar.** El acceso cifrado está en el repositorio, a la vista; una contraseña larga y poco común (por ejemplo, tres o cuatro palabras sin relación con su trabajo, más números) es la mejor protección. Se cambia en **Acceso**.
-- **El token solo sirve para este repositorio** y solo para guardar archivos y lanzar la publicación. Si sospecha de él, revóquelo en GitHub y registre uno nuevo.
+- **Si usa la llave opcional,** que sea solo para este repositorio; si sospecha de ella, quítela en **Acceso** y revóquela en GitHub.
 - **La ciudadanía no deja datos en ningún servidor.** Lo que escribe se contesta en su propio equipo; la página solo recuerda en ese equipo el tamaño de letra, el tema, la conversación de la pestaña abierta y los últimos trámites consultados, y todo se puede borrar.
 - **Repositorio público o privado.** Con una cuenta gratuita, GitHub Pages solo publica repositorios públicos: el código y el Excel quedan a la vista (el catálogo ya es información pública). Para un repositorio privado hace falta GitHub Pro, Team o Enterprise.

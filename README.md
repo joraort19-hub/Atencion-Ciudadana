@@ -28,7 +28,7 @@ Es una **página fija**: no necesita servidor ni base de datos. Se publica grati
 3. **Suba los archivos.** Pestaña **Code › Add file › Upload files**. Arrastre **todo el contenido** de esta carpeta, incluida la carpeta `.github` (son menos de 100 archivos: entran en una sola subida) y pulse **Commit changes**.
 4. **Espere dos o tres minutos.** En la pestaña **Actions**, «Publicar la página» termina en verde y su resumen muestra las direcciones, por ejemplo `https://su-usuario.github.io/atencion-ciudadana/`.
 
-Después entre a la administración por el acceso reservado, con su usuario y contraseña: la primera vez, el panel le pide conectar el repositorio con un token de GitHub (se guarda cifrado). El **[manual](docs/manual.md)** explica cada paso con detalle.
+Después entre a la administración por el acceso reservado, solo con su usuario y contraseña: no hace falta ninguna llave de GitHub. Al guardar, el panel le entrega el archivo y abre GitHub en la carpeta correcta para subirlo con su cuenta; la página se publica sola en uno o dos minutos. El **[manual](docs/manual.md)** explica cada paso con detalle.
 
 > Si en el paso 4 la ejecución termina en rojo con el aviso «Falta encender GitHub Pages», haga el paso 2 y pulse **Re-run all jobs**. Con una cuenta gratuita, GitHub Pages solo publica repositorios **públicos**.
 
@@ -36,7 +36,7 @@ Después entre a la administración por el acceso reservado, con su usuario y co
 
 | Quiero… | Desde el panel de administración | Sin el panel |
 |---|---|---|
-| Subir un catálogo nuevo | **Catálogo (Excel) › Subir un Excel nuevo** (se revisa antes de guardarse) | Subir `catalogo/catalogo.xlsx` con el mismo nombre |
+| Subir un catálogo nuevo | **Catálogo (Excel) › Subir un Excel nuevo** (se revisa antes de publicarse) | Subir el Excel a la carpeta `catalogo` (si llega con otro nombre, la publicación lo acomoda) |
 | Corregir un trámite o un área | **Trámites** o **Áreas** | Editar el Excel y subirlo |
 | Cambiar saludos, lo más consultado, WhatsApp | **Textos y datos** | Editar `contenido/*.json` con el lápiz de GitHub |
 | Volver a una versión anterior | **Historial › Restaurar** | **Actions › Restaurar una versión del catálogo** |
