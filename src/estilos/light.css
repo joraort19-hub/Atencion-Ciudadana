@@ -735,3 +735,64 @@ html, body { touch-action: manipulation; }
   .barra .barra-volver span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 @media print { .barra-volver { display: none !important; } }
+
+/* ================================================================== chat en celular y tableta */
+/* CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA
+   En PC la cápsula no cuenta para el diseño: sus piezas siguen sueltas en la fila, como siempre. */
+.redactar-capsula { display: contents; }
+
+/* Celulares y tabletas en cualquier orientación (pantalla táctil hasta 1366 px) y ventanas angostas. */
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1366px) {
+  /* El chat usa todo el alto: sin el aviso de abajo ni el pie con el escudo. «Aviso de privacidad»,
+     «Cambios del catálogo» y la versión («Estado de la página») siguen en «Más». La portada los conserva. */
+  .pagina-ciudadano .publico:not(.en-portada) > :is(.publico-aviso, .pie-institucional) { display: none; }
+
+  /* El cuadro para escribir queda al ras de abajo, respetando la barra de inicio del iPhone. */
+  .pagina-ciudadano .publico:not(.en-portada) .redactar {
+    padding: 10px calc(10px + var(--seguro-der)) calc(10px + var(--seguro-abajo)) calc(10px + var(--seguro-izq));
+    border-top: 1px solid var(--linea);
+    box-shadow: 0 -14px 30px -24px rgba(105, 28, 50, 0.5);
+  }
+  .pagina-ciudadano .redactar form { flex-wrap: nowrap; align-items: center; gap: 8px; }
+
+  /* Una sola cápsula: lo que se escribe, el micrófono y enviar. */
+  .pagina-ciudadano .redactar-capsula {
+    position: relative; display: flex; align-items: center; gap: 0;
+    flex: 1 1 auto; min-width: 0; padding: 3px;
+    border-radius: 999px; background: var(--papel);
+    box-shadow: 0 0 0 2px var(--borde-campo);
+    transition: box-shadow var(--rapido) ease;
+  }
+  .pagina-ciudadano .redactar-capsula:focus-within { box-shadow: 0 0 0 2px var(--acento), 0 0 0 6px rgba(188, 149, 92, 0.3); }
+  .pagina-ciudadano .redactar .redactar-capsula .campo {
+    flex: 1 1 auto; min-width: 0; min-height: 46px; padding: 0 2px 0 12px;
+    border: 0 !important; border-radius: 999px !important; background: transparent;
+    box-shadow: none !important; outline: none; font-size: max(16px, 1.02rem);
+    text-overflow: ellipsis; /* con letra grande en un celular angosto, «…» en lugar de cortar la frase */
+  }
+  .pagina-ciudadano .redactar .redactar-capsula .boton-microfono {
+    width: 44px; height: 44px; min-height: 44px; border: 0; border-radius: 50%; background: transparent;
+  }
+  .pagina-ciudadano .redactar .redactar-capsula .boton-microfono:hover { background: var(--suave); }
+  .pagina-ciudadano .redactar .redactar-capsula .boton-microfono.oyendo { background: var(--guinda); color: #fff; }
+  .pagina-ciudadano .redactar .redactar-capsula .boton-enviar {
+    flex: none; width: 44px; height: 44px; min-height: 44px; padding: 0;
+    border: 0; border-radius: 50%; box-shadow: none;
+  }
+  .pagina-ciudadano .redactar .redactar-capsula .boton-enviar .texto { display: none; }
+  .pagina-ciudadano .redactar .redactar-capsula .boton-enviar .icono { margin: 0; }
+  /* Si el micrófono no pudo oír, el aviso sale encima de la cápsula sin moverla. */
+  .pagina-ciudadano .redactar-capsula .microfono-error {
+    position: absolute; left: 8px; right: 8px; bottom: calc(100% + 10px); z-index: 2;
+    padding: 8px 12px; border-radius: 12px; background: var(--papel); box-shadow: 0 6px 20px rgba(42, 8, 18, 0.18);
+  }
+  /* En pantallas táctiles el «pasar el cursor» se queda pegado después de tocar: sin tinte. */
+  @media (hover: none) {
+    .pagina-ciudadano .redactar .redactar-capsula .boton-microfono:not(.oyendo):hover { background: transparent; }
+  }
+  /* Alto contraste: el marco grueso de enfoque rodea la cápsula completa, no solo el texto. */
+  @supports selector(:has(*)) {
+    html[data-tema="contraste"] .pagina-ciudadano .redactar-capsula .campo:focus-visible { outline: none !important; box-shadow: none !important; }
+    html[data-tema="contraste"] .pagina-ciudadano .redactar-capsula:has(.campo:focus-visible) { outline: 4px solid #000; outline-offset: 2px; box-shadow: 0 0 0 2px #000, 0 0 0 10px var(--dorado); }
+  }
+}

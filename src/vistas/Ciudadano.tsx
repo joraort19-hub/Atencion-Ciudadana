@@ -528,10 +528,13 @@ export function Ciudadano() {
               <div className="redactar">
                 <form autoComplete="off" onSubmit={enviar}>
                   <button type="button" className="boton-inicio" onClick={nuevaConsulta} title="Empezar de nuevo" aria-label="Empezar una consulta nueva"><Icono nombre="nuevo" tam={22} /></button>
-                  <label className="solo-lectores" htmlFor="mensaje">Escriba lo que necesita</label>
-                  <input className="campo" id="mensaje" ref={campo} type="text" enterKeyHint="send" maxLength={300} placeholder="Escriba lo que necesita" value={texto} onChange={(e) => setTexto(e.target.value)} />
-                  <Microfono chico alOir={setTexto} alTerminar={(f) => void decir(f)} />
-                  <button className="boton boton-enviar" type="submit" disabled={esperando || !texto.trim()} aria-label="Enviar"><Icono nombre="enviar" tam={20} /><span className="texto">Enviar</span></button>
+                  {/* En PC la cápsula no se dibuja (display: contents); en celular y tableta reúne campo, micrófono y enviar. */}
+                  <div className="redactar-capsula">
+                    <label className="solo-lectores" htmlFor="mensaje">Escriba lo que necesita</label>
+                    <input className="campo" id="mensaje" ref={campo} type="text" enterKeyHint="send" maxLength={300} placeholder="Escriba lo que necesita" value={texto} onChange={(e) => setTexto(e.target.value)} />
+                    <Microfono chico alOir={setTexto} alTerminar={(f) => void decir(f)} />
+                    <button className="boton boton-enviar" type="submit" disabled={esperando || !texto.trim()} aria-label="Enviar"><Icono nombre="enviar" tam={20} /><span className="texto">Enviar</span></button>
+                  </div>
                 </form>
               </div>
             </>
