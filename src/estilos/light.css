@@ -723,3 +723,15 @@ html, body { touch-action: manipulation; }
 .resguardo h1 { margin: 12px 0 6px; font-size: 1.4rem; color: var(--acento-fuerte); }
 .resguardo p { margin: 0 0 18px; color: var(--tinta-suave); }
 .resguardo-escudo { display: inline-block; width: 72px; height: 72px; background: var(--logo-emblema) center / contain no-repeat; }
+
+/* «Volver a la ventanilla»: en la Vista para el ciudadano abierta desde la ventanilla, a la vista en la barra. */
+.barra .barra-volver {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; min-height: 32px; padding: 2px 12px;
+  border: 2px solid #ddc9a3; border-radius: 999px; color: #fff; font-size: 0.88rem; font-weight: 600; text-decoration: none; white-space: nowrap;
+}
+.barra .barra-volver:hover, .barra .barra-volver:focus-visible { background: #ddc9a3; color: #2a1f23; text-decoration: none; }
+@media (max-width: 600px) {
+  .barra .barra-volver { min-width: 40px; min-height: 40px; padding: 4px 8px; justify-content: center; }
+  .barra .barra-volver span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media print { .barra-volver { display: none !important; } }

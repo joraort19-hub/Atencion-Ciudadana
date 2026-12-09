@@ -6,7 +6,7 @@
  * llevarse el trámite en el celular (28), dictado por voz (29) y modo quiosco (30).
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Ficha } from "../componentes/Ficha";
 import { useGlosador } from "../componentes/Glosario";
 import { Icono, categoriaDe } from "../componentes/Iconos";
@@ -14,7 +14,7 @@ import { BotonInstalar, Cargando, Encabezado, Novedad, PieInstitucional, useEntr
 import { Atajos, AvisoDeEmergencia, BotonEscuchar, BotonPdf, Compartir, Dialogo, Explorador, Microfono, OpcionesConIcono, PasosDeGuia, Rostro, Visto, horaCorta, useReporte, type Gesto } from "../componentes/Piezas";
 import type { Opcion, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
-import { borrarCharla, guardarCharla, leerCharla, useRecientes } from "../servicios/local";
+import { borrarCharla, guardarCharla, leerCharla, olvidarVentanilla, useRecientes, vieneDeVentanilla } from "../servicios/local";
 import { motor, type Codigo, type RespuestaMotor } from "../servicios/motor";
 import { conTrato, detenerVoz, elegir, hayVoz, leerAjustesVoz, leerEnVoz, llenar, momentoDelDia, nombreAmable, respuestaPropia, textoDeFicha } from "../servicios/trato";
 import { costoBreve, imprimirSolo } from "../utiles/formato";
@@ -126,6 +126,7 @@ export function Ciudadano() {
   const navegar = useNavigate();
   const [parametros, setParametros] = useSearchParams();
   const [quiosco, setQuiosco] = useState(() => { try { return localStorage.getItem("ac-quiosco") === "1"; } catch { return false; } });
+  const [desdeVentanilla] = useState(vieneDeVentanilla);
   // Si la persona recarga la página, encuentra su conversación donde la dejó (no en modo quiosco).
   const [guardada] = useState(() => (quiosco ? null : leerCharla<Turno>()));
   const [turnos, setTurnos] = useState<Turno[]>(() => guardada?.turnos.filter((x) => !("escribiendo" in x)) ?? []);
@@ -414,6 +415,12 @@ export function Ciudadano() {
   }
 
   const entradaInstalar = useEntradaInstalar();
+  // Abierta desde la ventanilla («Vista para el ciudadano»): un botón visible para regresar, sin depender del menú.
+  const volverAVentanilla = desdeVentanilla && !quiosco ? (
+    <Link className="barra-volver" to="/ventanilla" onClick={olvidarVentanilla} title="Volver a la ventanilla">
+      <Icono nombre="teclado" tam={18} /><span>Volver a la ventanilla</span>
+    </Link>
+  ) : null;
   const enlaces: EnlaceMenu[] = quiosco
     ? [{ a: "/privacidad", texto: "Aviso de privacidad", icono: "documento" }]
     : [
@@ -447,7 +454,7 @@ export function Ciudadano() {
   return (
     <>
       <a className="saltar" href="#/" onClick={(e) => { e.preventDefault(); campo.current?.focus(); }}>Ir a escribir</a>
-      <Encabezado sistema="Trámites y servicios" inicio="/" enlaces={enlaces} alTocarMarca={alTocarMarca} />
+      <Encabezado sistema="Trámites y servicios" inicio="/" enlaces={enlaces} extra={volverAVentanilla} alTocarMarca={alTocarMarca} />
       <div className="franja" />
       <Novedad />
       {!datos.listo ? <Cargando /> : (

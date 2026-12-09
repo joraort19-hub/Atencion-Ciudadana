@@ -131,6 +131,21 @@ export function borrarCharla(): void {
   try { sessionStorage.removeItem(CHARLA); } catch { /* sin almacenamiento */ }
 }
 
+/**
+ * «Vista para el ciudadano» abierta desde la ventanilla: esa pestaña muestra un botón visible para volver.
+ * Vive solo en esta pestaña (sessionStorage), así que quien abre un trámite desde el QR de su PDF no lo ve.
+ */
+const DESDE_VENTANILLA = "ac-desde-ventanilla";
+export function marcarDesdeVentanilla(): void {
+  try { sessionStorage.setItem(DESDE_VENTANILLA, "1"); } catch { /* sin almacenamiento */ }
+}
+export function vieneDeVentanilla(): boolean {
+  try { return sessionStorage.getItem(DESDE_VENTANILLA) === "1"; } catch { return false; }
+}
+export function olvidarVentanilla(): void {
+  try { sessionStorage.removeItem(DESDE_VENTANILLA); } catch { /* sin almacenamiento */ }
+}
+
 export type Letra = "normal" | "grande" | "muy-grande";
 const LETRAS: Letra[] = ["normal", "grande", "muy-grande"];
 export function aplicarLetraGuardada(): void {

@@ -7,7 +7,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Salud } from "../modelos/tipos";
 import { motor } from "./motor";
-import type { Textos } from "./trato";
+import { useLocation } from "react-router-dom";
+import { verEstadoVoz, type Textos } from "./trato";
 
 export interface Configuracion { institucion: string; dependencia: string; sistema: string; whatsapp: string; correo_reportes: string; quiosco_espera_segundos: number }
 export interface Frecuentes { ciudadano: string[]; ventanilla: { numero: number; rotulo: string }[] }
@@ -112,21 +113,67 @@ export function ProveedorDeDatos({ children }: { children: ReactNode }) {
     return () => { clearInterval(reloj); document.removeEventListener("visibilitychange", alVolver); window.removeEventListener("online", enLinea); window.removeEventListener("offline", fuera); };
   }, [cargarTodo]);
 
+  // Una versión nueva de la página se aplica sola en un momento tranquilo, sin esperar a que alguien
+  // presione «Actualizar»: al cambiar de pantalla, al dejar la pestaña o tras un minuto sin uso en la
+  // portada. Nunca dentro del panel de administración ni mientras se lee algo en voz alta.
+  const activar = useCallback(() => {
+    const sw = esperando.current;
+    if (!sw || window.location.hash.startsWith("#/admin") || verEstadoVoz().leyendo) return;
+    sw.postMessage({ tipo: "activar" });
+  }, []);
+  const { pathname } = useLocation();
+  const rutaAnterior = useRef(pathname);
+  useEffect(() => {
+    const antes = rutaAnterior.current;
+    rutaAnterior.current = pathname;
+    // Entrar o salir del panel no cuenta: la seña de la casa vale para una sola entrada.
+    if (antes !== pathname && antes !== "/admin" && pathname !== "/admin") activar();
+  }, [pathname, activar]);
+
   // Service worker: guarda la página y el catálogo en el equipo (propuestas 11 y 12).
   useEffect(() => {
     if (!("serviceWorker" in navigator) || import.meta.env.DEV) return;
-    const avisar = (sw: ServiceWorker) => { esperando.current = sw; setNovedad({ tipo: "aplicacion", texto: "Hay una versión nueva de la página." }); };
+    let ultimoToque = Date.now();
+    let reloj: ReturnType<typeof setInterval> | null = null;
+    const tocar = () => { ultimoToque = Date.now(); };
+    const alOcultar = () => { if (document.hidden) activar(); };
+    const vigilar = () => {
+      if (reloj) return;
+      document.addEventListener("visibilitychange", alOcultar);
+      for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) document.addEventListener(e, tocar, { passive: true });
+      reloj = setInterval(() => { if (Date.now() - ultimoToque > 60_000 && document.querySelector(".portada")) activar(); }, 10_000);
+      if (document.hidden) activar();
+    };
+    const avisar = (sw: ServiceWorker) => {
+      esperando.current = sw;
+      setNovedad({ tipo: "aplicacion", texto: "Hay una versión nueva de la página." });
+      vigilar();
+    };
+    let revisarAlVolver: (() => void) | null = null;
+    let cadaRato: ReturnType<typeof setInterval> | null = null;
     navigator.serviceWorker.register(new URL("sw.js", document.baseURI).href, { scope: "./" }).then((registro) => {
       if (registro.waiting && navigator.serviceWorker.controller) avisar(registro.waiting);
       registro.addEventListener("updatefound", () => {
         const nuevo = registro.installing;
         nuevo?.addEventListener("statechange", () => { if (nuevo.state === "installed" && navigator.serviceWorker.controller) avisar(nuevo); });
       });
-      setInterval(() => { void registro.update().catch(() => undefined); }, 30 * 60 * 1000);
+      // Se pregunta por versiones nuevas cada 10 minutos y cada vez que se vuelve a la pestaña.
+      cadaRato = setInterval(() => { void registro.update().catch(() => undefined); }, 10 * 60 * 1000);
+      revisarAlVolver = () => { if (!document.hidden) void registro.update().catch(() => undefined); };
+      document.addEventListener("visibilitychange", revisarAlVolver);
     }).catch(() => undefined);
     let recargando = false;
-    navigator.serviceWorker.addEventListener("controllerchange", () => { if (!recargando && esperando.current) { recargando = true; window.location.reload(); } });
-  }, []);
+    const alCambiarControl = () => { if (!recargando && esperando.current) { recargando = true; window.location.reload(); } };
+    navigator.serviceWorker.addEventListener("controllerchange", alCambiarControl);
+    return () => {
+      if (reloj) clearInterval(reloj);
+      if (cadaRato) clearInterval(cadaRato);
+      document.removeEventListener("visibilitychange", alOcultar);
+      if (revisarAlVolver) document.removeEventListener("visibilitychange", revisarAlVolver);
+      for (const e of ["pointerdown", "keydown", "wheel", "touchstart"]) document.removeEventListener(e, tocar);
+      navigator.serviceWorker.removeEventListener("controllerchange", alCambiarControl);
+    };
+  }, [activar]);
 
   const valor = useMemo<EstadoDatos>(() => ({
     listo: Boolean(contenido && salud), error, contenido, version, salud, revision, sinConexion, novedad,

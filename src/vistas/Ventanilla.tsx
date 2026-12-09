@@ -12,7 +12,7 @@ import { Cargando, Encabezado, Novedad, PieInstitucional, useEntradaInstalar, ty
 import { AvisoDeEmergencia, Compartir, Dialogo, Explorador, Microfono, Opciones, OpcionesConIcono, PasosDeGuia, TurnoDeAtencion, useReporte, type Turno } from "../componentes/Piezas";
 import type { AreaRespuesta, Guia, Opcion, Respuesta, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
-import { useFavoritos, useHistorial } from "../servicios/local";
+import { marcarDesdeVentanilla, olvidarVentanilla, useFavoritos, useHistorial } from "../servicios/local";
 import { crearPdfDeFicha, motor } from "../servicios/motor";
 import { conTrato, elegir, llenar, momentoDelDia } from "../servicios/trato";
 import { entregarArchivo } from "../utiles/formato";
@@ -46,6 +46,9 @@ const leerEquipo = (): Equipo => {
 export function Ventanilla() {
   const datos = useDatos();
   const { salud, contenido, revision } = datos;
+  // De vuelta en la ventanilla: la Vista para el ciudadano ya no necesita su botón de regreso (se vuelve
+  // a marcar al abrirla desde el menú «Más»).
+  useEffect(() => { olvidarVentanilla(); }, []);
   const [texto, setTexto] = useState("");
   const [sugerencias, setSugerencias] = useState<{ lista: Opcion[]; nota: string } | null>(null);
   const [turnos, setTurnos] = useState<Turno[]>([]);
@@ -212,7 +215,7 @@ export function Ventanilla() {
   const entradaInstalar = useEntradaInstalar();
   const enlaces: EnlaceMenu[] = [
     ...(entradaInstalar ? [entradaInstalar] : []),
-    { a: "/ciudadano", texto: "Vista para el ciudadano", icono: "personas" },
+    { a: "/ciudadano", texto: "Vista para el ciudadano", icono: "personas", accion: marcarDesdeVentanilla },
     { texto: "Atajos de teclado", icono: "teclado", accion: () => setAyuda(true) },
     { texto: "Datos de este módulo", icono: "documento", accion: () => setEditandoEquipo(true) },
     { a: "/privacidad", texto: "Aviso de privacidad", icono: "documento" },

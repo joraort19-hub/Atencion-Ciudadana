@@ -40,7 +40,7 @@ function Menu({ enlaces }: { enlaces: EnlaceMenu[] }) {
       <summary title="Otras pantallas y opciones"><span>Más</span></summary>
       <div className="barra-mas-menu" role="menu">
         {enlaces.map((e) => e.a ? (
-          <Link key={e.texto} to={e.a} role="menuitem" aria-current={e.actual ? "page" : undefined} onClick={cerrar}>{e.icono ? <Icono nombre={e.icono} tam={18} /> : null}{e.texto}</Link>
+          <Link key={e.texto} to={e.a} role="menuitem" aria-current={e.actual ? "page" : undefined} onClick={() => { cerrar(); e.accion?.(); }}>{e.icono ? <Icono nombre={e.icono} tam={18} /> : null}{e.texto}</Link>
         ) : (
           <button key={e.texto} type="button" role="menuitem" onClick={() => { cerrar(); e.accion?.(); }}>{e.icono ? <Icono nombre={e.icono} tam={18} /> : null}{e.texto}</button>
         ))}
