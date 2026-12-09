@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!-- CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA -->
+<html lang="es-MX" data-tema="claro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Trámites y servicios del H. Ayuntamiento de Acapulco de Juárez: requisitos, costos, horarios y a dónde acudir.">
+  <meta name="theme-color" content="#9f2241" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#3d1320" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Trámites">
+  <meta name="format-detection" content="telephone=no">
+  <meta name="author" content="JROV">
+  <title>Atención Ciudadana</title>
+  <link rel="icon" href="%BASE_URL%static/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%static/iconos/icono-180.png">
+  <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
+  <script>
+    // Tema y tamaño de letra antes de pintar, para que la pantalla no parpadee.
+    (function () {
+      try {
+        var m = localStorage.getItem("ac-tema") || "auto", c = localStorage.getItem("ac-contraste") === "1", f = new Date(), h = f.getHours() + f.getMinutes() / 60;
+        var validos = ["claro", "atardecer", "cristal", "oscuro", "gala"];
+        document.documentElement.dataset.tema = c ? "contraste" : validos.indexOf(m) >= 0 ? m : h >= 6 && h < 17.5 ? "claro" : h >= 17.5 && h < 19.5 ? "atardecer" : "oscuro";
+        document.documentElement.dataset.letra = JSON.parse(localStorage.getItem("ac-letra") || '"normal"');
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div id="raiz"></div>
+  <noscript>Atención Ciudadana necesita JavaScript activado en el navegador.</noscript>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

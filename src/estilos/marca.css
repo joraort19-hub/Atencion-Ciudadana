@@ -1,0 +1,1288 @@
+/* CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA */
+
+/* ======================================================================== identidad.css */
+/* Atención Ciudadana — identidad gráfica (versión 1.8)
+
+   Aplica el Manual de Identidad Gráfica del Gobierno Municipal de Acapulco 2024-2027
+   (Manual de diseño V1.1) a todas las pantallas:
+
+   - los tres fondos del manual dan los tres temas:
+       claro           «textura de patrón beige»: blanco, logotipo a color
+       oscuro          «textura de patrón guinda»: guinda, logotipo en versión dorada
+       alto contraste  logotipo a una tinta sobre blanco, sin texturas ni animación
+   - la «textura de patrón dorado» viste las franjas de portada y los pies;
+   - el emblema va en la barra; el logo emblema institucional, en las portadas y en
+     las tarjetas de entrada; el imagotipo, en los pies de página;
+   - la greca de medios círculos cierra los títulos, como en las láminas del manual.
+
+   Los archivos están en web/marca (vectores sacados del propio manual, sin redibujar).
+   Esta hoja se carga después de las demás y antes de tema.css. */
+
+:root {
+  --patron: url("./marca/patron-beige.png");
+  --patron-luz: url("./marca/patron-luz.png");
+  --logo-barra: url("./marca/emblema-dorado.svg");
+  --logo-emblema: url("./marca/emblema.svg");
+  --logo-acapulco: url("./marca/acapulco-emblema.svg");
+  --logo-institucional: url("./marca/institucional.svg");
+  --logo-imagotipo: url("./marca/imagotipo.svg");
+  --greca: url("./marca/greca.svg");
+  --fondo-barra: linear-gradient(100deg, #9f2241 0%, #8d1f3a 58%, #691c32 100%);
+  --borde-campo: #8a7a7e;
+}
+
+/* ------------------------------------------------------------------ tipografía */
+
+body {
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 800;
+  letter-spacing: -0.012em;
+}
+
+strong,
+b {
+  font-weight: 700;
+}
+
+/* ------------------------------------------------- fondo: textura de patrón */
+
+/* La textura vive detrás de todo (y detrás del mar y La Quebrada); se desvanece hacia
+   abajo, como en las láminas del manual, para no competir con lo que se lee. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--patron);
+  background-size: 400px 400px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.75) 38%, rgba(0, 0, 0, 0.12) 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, rgba(0, 0, 0, 0.75) 38%, rgba(0, 0, 0, 0.12) 78%, transparent 100%);
+}
+
+@media print {
+  body::before {
+    display: none;
+  }
+}
+
+/* --------------------------------------------------------------------- barra */
+
+.barra {
+  position: relative;
+  background-color: var(--guinda);
+  background-image: var(--patron-luz), var(--fondo-barra);
+  background-size: 250px 250px, auto;
+  background-position: 0 -40px, 0 0;
+}
+
+/* El emblema, en su versión dorada, siempre a la izquierda del nombre del sistema. */
+.barra-marca {
+  justify-content: center;
+  min-height: 48px;
+  padding-left: 44px;
+  background: var(--logo-barra) left center / auto 46px no-repeat;
+}
+
+.barra-escudo {
+  height: 44px;
+  padding-right: 14px;
+  border-right: 1px solid rgba(221, 201, 163, 0.55);
+  box-sizing: content-box;
+}
+
+.barra-sistema {
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* El nombre siempre en blanco, también cuando la marca es un enlace dentro de la vista
+   ciudadana (ahí los enlaces son guinda y se perdía sobre la barra). */
+.barra .barra-marca,
+.barra a.barra-marca:visited {
+  color: #fff;
+}
+
+.pagina-ciudadano .barra-sistema {
+  font-size: 1.25rem;
+}
+
+.barra-institucion {
+  font-size: 0.78rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: #f1e3cd; /* el beige oficial, aclarado: 5:1 sobre la textura guinda */
+}
+
+.barra-enlaces a,
+.barra-vistas button {
+  color: #f1e3cd;
+}
+
+.barra-vistas button {
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.franja {
+  height: 5px;
+  background: linear-gradient(to bottom, var(--dorado) 0 60%, var(--arena) 60% 100%);
+}
+
+/* ------------------------------------------------------------------- botones */
+
+.boton {
+  border-radius: 999px;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.005em;
+  padding: 0 20px;
+}
+
+.boton-chico {
+  font-size: 0.88rem;
+  padding: 0 14px;
+}
+
+.tema-boton,
+.barra .wa-abrir,
+.barra .abrir-paleta,
+.barra .regresar,
+.barra-sesion button,
+.barra .boton-claro {
+  border-radius: 999px;
+}
+
+.campo,
+select,
+textarea {
+  border-radius: var(--radio);
+}
+
+.campo {
+  border-color: var(--borde-campo);
+}
+
+.campo:focus {
+  border-color: var(--acento);
+}
+
+/* --------------------------------------------------------------------- greca */
+
+/* La greca de medios círculos del manual: cierra un título o separa dos bloques. */
+.greca,
+.con-greca::after {
+  display: block;
+  width: 86px;
+  height: 12px;
+  background: var(--greca) center / contain no-repeat;
+}
+
+.con-greca::after {
+  content: "";
+  margin-top: 12px;
+}
+
+.greca-centro,
+.con-greca.al-centro::after {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* ------------------------------------------------------------------ tarjetas */
+
+/* Lo que antes era un letrero de bordes rectos ahora es una tarjeta: esquinas suaves,
+   una línea beige y una sombra ligera en guinda. */
+.ficha,
+.ficha-vacia,
+.entrada-tarjeta,
+.acceso,
+.equipo-tarjeta,
+.hoja-texto,
+.acerca-bloque,
+.acerca-sello,
+.quiosco-portada > div,
+.quiosco-aviso > div,
+.espejo-reposo,
+.tarjeta-tramite,
+.paleta,
+dialog {
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+}
+
+.ficha,
+.tarjeta-tramite,
+.paleta,
+dialog {
+  overflow: hidden;
+}
+
+/* Tarjetas de entrada y de registro: el logotipo arriba y un filete dorado. */
+.entrada-tarjeta,
+.acceso,
+.equipo-tarjeta,
+.hoja-texto {
+  border-top: 4px solid var(--dorado);
+  box-shadow: var(--sombra);
+}
+
+.entrada-tarjeta::before,
+.acceso::before,
+.equipo-tarjeta::before {
+  content: "";
+  display: block;
+  height: 66px;
+  margin: 0 0 16px;
+  background: var(--logo-acapulco) left center / contain no-repeat;
+}
+
+.ficha-vacia h1::after,
+.entrada-tarjeta h1::after,
+.acceso h1::after,
+.equipo-tarjeta h1::after,
+.hoja-texto h1::after,
+.espejo-reposo h1::after,
+.quiosco-portada h1::after {
+  content: "";
+  display: block;
+  width: 86px;
+  height: 12px;
+  margin-top: 12px;
+  background: var(--greca) left center / contain no-repeat;
+}
+
+.espejo-reposo h1::after,
+.quiosco-portada h1::after {
+  margin-left: auto;
+  margin-right: auto;
+  background-position: center;
+}
+
+/* Pie institucional de las páginas de lectura: el imagotipo, centrado. */
+.acerca::after,
+.hoja-texto::after,
+.aviso-privacidad::after {
+  content: "";
+  display: block;
+  height: 78px;
+  margin: 36px auto 0;
+  background: var(--logo-imagotipo) center / contain no-repeat;
+}
+
+/* -------------------------------------------------------------- ruta y listas */
+
+.ruta {
+  min-height: 38px;
+  border-top: 0;
+  border-bottom: 1px solid var(--linea);
+  background: var(--crema);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.ruta span + span::before {
+  width: 7px;
+  height: 7px;
+  margin: 0 13px 0 8px;
+  border-top-width: 2px;
+  border-right-width: 2px;
+  border-color: var(--dorado);
+}
+
+.opcion,
+.dato,
+.atajo,
+.sugerencias,
+.dependencia,
+.calculadora,
+.croquis,
+.encuesta,
+.aviso-emergencia,
+.mensaje,
+.nota-costo {
+  border-radius: var(--radio);
+}
+
+.opcion {
+  overflow: hidden;
+}
+
+.rotulo,
+.titulo-menor,
+.grupo-titulo {
+  font-weight: 800;
+}
+
+/* ------------------------------------------------- vista para el ciudadano */
+
+/* La columna de la charla: una hoja blanca que flota sobre la textura, sin filetes negros. */
+.pagina-ciudadano .publico {
+  border-left: 0;
+  border-right: 0;
+  box-shadow: 0 0 0 1px var(--linea), 0 0 44px rgba(105, 28, 50, 0.1);
+}
+
+/* Bienvenida: el logo emblema institucional abre la conversación. */
+.pagina-ciudadano .publico .charla::before {
+  content: "";
+  display: block;
+  height: clamp(84px, 13vh, 132px);
+  margin: 4px 0 18px;
+  background: var(--logo-institucional) center / contain no-repeat;
+}
+
+.recuadro .publico .charla::before {
+  display: none;
+}
+
+.pagina-ciudadano .redactar {
+  border-top: 1px solid var(--linea);
+}
+
+.pagina-ciudadano .redactar .campo {
+  border: 2px solid var(--borde-campo);
+  border-radius: 14px;
+  box-shadow: none;
+}
+
+.pagina-ciudadano .redactar .campo:focus {
+  border-color: var(--acento);
+}
+
+.pagina-ciudadano .publico-aviso {
+  background: var(--crema);
+}
+
+/* Portada del quiosco: el logotipo, la pregunta y la greca. */
+.quiosco-portada > div,
+.quiosco-aviso > div {
+  border-radius: 28px;
+  padding: 2em 2.2em 1.9em;
+}
+
+.quiosco-portada > div::before {
+  content: "";
+  display: block;
+  height: 5.6em;
+  margin: 0 0 1.1em;
+  background: var(--logo-institucional) center / contain no-repeat;
+}
+
+.quiosco-portada h1 {
+  margin-bottom: 0.3em;
+}
+
+.quiosco-portada p {
+  margin-top: 0.7em;
+}
+
+/* --------------------------------------------------------------- administración */
+
+.admin-menu {
+  background: var(--papel);
+}
+
+.admin-menu button {
+  font-size: 0.93rem;
+  font-weight: 600;
+  color: var(--tinta);
+}
+
+.admin-menu button[aria-selected="true"] {
+  background: var(--crema);
+  font-weight: 800;
+}
+
+@media (min-width: 901px) {
+  /* El imagotipo cierra el menú, como el pie de una hoja membretada. */
+  .admin-menu::after {
+    content: "";
+    display: block;
+    height: 76px;
+    margin: 28px 18px 10px;
+    background: var(--logo-imagotipo) left center / contain no-repeat;
+  }
+}
+
+.cifras {
+  border-radius: var(--radio-grande);
+  overflow: hidden;
+  box-shadow: var(--sombra);
+}
+
+.cifras dd {
+  font-weight: 800;
+}
+
+/* -------------------------------------------------------------------- placas */
+
+/* Los números de trámite: la letra nueva es más ancha que la anterior, así que
+   bajan de tamaño para caber en su placa. */
+.ficha-placa {
+  border-radius: var(--radio);
+}
+
+.ficha-placa strong {
+  font-size: 3.1rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.pagina-ciudadano .ficha-placa strong {
+  font-size: 2.5rem;
+}
+
+/* La placa de una guía: «Guía», el número de pasos en grande y «pasos» debajo.
+   (Antes iba «8 pasos» en un solo renglón y, con la letra nueva, se salía de la placa.) */
+.ficha-placa-texto strong {
+  line-height: 0.9;
+}
+
+.opcion-numero {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.pagina-ciudadano .opcion-numero {
+  font-size: 1.25rem;
+}
+
+.pagina-ciudadano .opcion-guia .opcion-numero {
+  font-size: 0.9rem;
+}
+
+.tarjeta-placa {
+  font-size: 1.7rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.pagina-ciudadano .opcion {
+  border: 2px solid var(--borde-campo);
+}
+
+.pagina-ciudadano .opcion:hover {
+  border-color: var(--acento);
+}
+
+.pagina-ciudadano .tarjeta-tramite {
+  border: 1px solid var(--linea);
+}
+
+/* --------------------------------------------------- pantalla espejo y de sala */
+
+.espejo-reposo {
+  border: 1px solid var(--linea);
+  padding: 1.8em 2em 1.6em;
+}
+
+.espejo-reposo::before {
+  content: "";
+  display: block;
+  height: 5.2em;
+  margin: 0 0 1em;
+  background: var(--logo-institucional) center / contain no-repeat;
+}
+
+/* La sala: el logotipo arriba del llamado y el imagotipo al pie de la lista. */
+.sala-llamado {
+  border-right: 1px solid var(--linea);
+  background-color: var(--papel);
+}
+
+.sala-llamado::before {
+  content: "";
+  display: block;
+  flex: none;
+  width: 100%;
+  height: clamp(70px, 13vh, 150px);
+  margin-bottom: 3vh;
+  background: var(--logo-institucional) center / contain no-repeat;
+}
+
+.sala-vacia h1::after {
+  content: "";
+  display: block;
+  width: 110px;
+  height: 15px;
+  margin: 0.45em auto 0;
+  background: var(--greca) center / contain no-repeat;
+}
+
+.sala-codigo {
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.sala-modulo {
+  border-radius: 999px;
+  padding: 0.08em 0.7em;
+  font-weight: 800;
+}
+
+.sala-lado {
+  background-color: var(--crema-claro);
+  background-image: var(--patron);
+  background-size: 360px 360px;
+}
+
+.sala-lado h2 {
+  border-bottom: 0;
+  font-weight: 800;
+  text-transform: uppercase;
+  font-size: clamp(0.95rem, 1.5vw, 1.4rem);
+  letter-spacing: 0.1em;
+  color: var(--dorado-texto);
+}
+
+.sala-lado h2::after {
+  content: "";
+  display: block;
+  width: 86px;
+  height: 12px;
+  margin-top: 0.5em;
+  background: var(--greca) left center / contain no-repeat;
+}
+
+.sala-siguientes span {
+  border-radius: 999px;
+  border-width: 1px;
+}
+
+.sala-reloj {
+  font-weight: 800;
+  font-size: 1.5rem;
+}
+
+/* ------------------------------------------------ barra según el ancho (1.8) */
+
+/* La franja mide 6 px: las pantallas calculan su alto con «barra + 6». */
+.franja {
+  height: 6px;
+  background: linear-gradient(to bottom, var(--dorado) 0 67%, var(--arena) 67% 100%);
+}
+
+/* La letra nueva es más ancha: en pantallas medianas los enlaces se compactan y el
+   botón «Alto contraste» cede su lugar (el botón «Tema» también llega a ese tema). */
+@media (min-width: 901px) and (max-width: 1500px) {
+  .barra-enlaces {
+    gap: 14px;
+    font-size: 0.86rem;
+  }
+
+  .barra .abrir-paleta kbd {
+    display: none;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1366px) {
+  #tema-contraste {
+    display: none;
+  }
+
+  .barra-enlaces {
+    gap: 12px;
+    font-size: 0.82rem;
+  }
+
+  .barra-institucion {
+    font-size: 0.72rem;
+  }
+}
+
+@media (min-width: 901px) and (max-width: 1120px) {
+  .barra {
+    gap: 10px;
+    padding: 0 12px;
+  }
+
+  .barra-sistema {
+    font-size: 1.12rem;
+  }
+
+  .barra-marca {
+    padding-left: 38px;
+    background-size: auto 40px;
+  }
+
+  .barra-enlaces {
+    gap: 10px;
+    font-size: 0.78rem;
+  }
+
+  .barra .tema-boton,
+  .barra .wa-abrir,
+  .barra .boton-claro,
+  .barra .abrir-paleta,
+  .barra .regresar {
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 0.8rem;
+  }
+}
+
+/* Celulares: el emblema se queda; el nombre baja de tamaño para caber a su lado. */
+@media (max-width: 900px) {
+  .barra-marca {
+    padding-left: 38px;
+    background-size: auto 40px;
+  }
+
+  .barra-sistema {
+    font-size: 1.12rem;
+    line-height: 1.05;
+  }
+
+  .pagina-ciudadano .barra-sistema {
+    font-size: 1.05rem;
+  }
+}
+
+/* Celulares angostos, vista ciudadana y quiosco: la barra pasa a dos renglones
+   (arriba el emblema con el nombre; abajo WhatsApp, tema e idioma) para que el nombre
+   nunca se parta en tres ni se encime con los botones. */
+@media (max-width: 430px) {
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) {
+    --alto-barra: 100px;
+  }
+
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .barra {
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: flex-end;
+    gap: 4px 8px;
+    padding: 6px 12px;
+  }
+
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .barra-marca {
+    flex: 1 0 100%;
+    min-height: 40px;
+  }
+
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .barra-sistema {
+    font-size: 1.1rem;
+    white-space: nowrap;
+  }
+
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .barra-tema {
+    margin-left: 0;
+  }
+
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .barra .wa-abrir,
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .barra .tema-boton,
+  .pagina-ciudadano:not(.pagina-texto):not(.pagina-privacidad) .selector-idioma select {
+    min-height: 36px;
+  }
+}
+
+/* Ventanilla en pantallas de 1024 a 1280 px: los enlaces se acomodan en dos renglones
+   dentro de la barra en lugar de cortarse. */
+@media (min-width: 901px) and (max-width: 1300px) {
+  .pagina-ventanilla .barra-enlaces {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 2px 12px;
+    overflow: visible;
+    padding: 0;
+  }
+
+  .pagina-ventanilla .barra-enlaces .abrir-paleta,
+  .pagina-ventanilla .barra-enlaces .wa-abrir {
+    min-height: 26px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+/* -------------------------------------------------- esquinas del resto de piezas */
+
+.tabla,
+.mensaje,
+.prueba-resultado,
+.mensajeria,
+.vacio,
+.propuesta,
+.candidato,
+.grafica-columnas,
+.calor,
+.comparar,
+.diagnostico-resumen,
+.bahia-escena,
+.para-copiar,
+.perfiles div,
+.factor-qr,
+.cadena,
+.explicar,
+.explicar-resultado,
+.impacto,
+.lengua,
+.texto-fuente,
+.codigo-alta,
+.nota-seguridad,
+.aviso-remoto,
+.ayuda-quien,
+.ayuda-vacia,
+.ayuda-adjunto,
+.ayuda-error,
+.msj,
+.entrada-error,
+.aviso-bloque,
+.aviso-preliminar,
+.wa-dialogo,
+.wa-qr,
+.glosa-nota,
+.turnos-mio,
+.codigo-grande,
+.turno-grande,
+.espejo-ficha,
+.espejo-datos,
+.equipo-nota,
+.registro {
+  border-radius: var(--radio);
+}
+
+.tabla,
+.mensajeria,
+.comparar,
+.bahia-escena,
+.espejo-ficha,
+.wa-dialogo {
+  overflow: hidden;
+}
+
+.revision-estado,
+.estado-traduccion,
+.encuesta-cara,
+.valorar button,
+.estacion-marca,
+.espejo-casilla,
+.conv,
+.paleta input,
+.paleta-pie kbd,
+.atajo-tecla,
+.admin code {
+  border-radius: 8px;
+}
+
+.sala-sonido,
+.barra-ayuda,
+.ayuda-cerrar,
+.wa-cerrar,
+.selector-idioma select {
+  border-radius: 999px;
+}
+
+/* Tablas del panel: cabecera en guinda oscuro con letra chica espaciada, como los
+   rótulos del manual. */
+.tabla th {
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Aviso de privacidad y hojas de texto: bloques como tarjetas. */
+.aviso-bloque {
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-grande);
+  box-shadow: var(--sombra);
+}
+
+.aviso-bloque h2,
+.hoja-texto h2,
+.acerca-bloque h2 {
+  border-bottom: 0;
+}
+
+.aviso-bloque h2::after,
+.hoja-texto h2::after,
+.acerca-bloque h2::after {
+  content: "";
+  display: block;
+  width: 70px;
+  height: 10px;
+  margin-top: 8px;
+  background: var(--greca) left center / contain no-repeat;
+}
+
+.acerca-rotulo {
+  color: var(--dorado-texto);
+  font-weight: 800;
+}
+
+.aviso-preliminar {
+  border: 1px solid #bc955c;
+}
+
+/* --------------------------------------------------------------- impresión */
+
+@media print {
+  .ficha,
+  .aviso-bloque,
+  .hoja-texto,
+  .tarjeta-tramite {
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* En papel la ficha y el aviso de privacidad van sin marco, como antes de la 1.8
+     (la hoja de identidad se carga después y les volvía a poner la línea). */
+  .ficha,
+  .aviso-bloque {
+    border: 0;
+  }
+
+  /* La ficha impresa lleva el logo emblema institucional, como una hoja membretada. */
+  .ficha-cabecera::after {
+    content: "";
+    flex: none;
+    width: 46mm;
+    height: 22mm;
+    margin-left: auto;
+    background: url("./marca/institucional.svg") right center / contain no-repeat;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .acerca::after,
+  .hoja-texto::after,
+  .aviso-privacidad::after {
+    background-image: url("./marca/imagotipo.svg");
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* El turno llamado: una sola línea, tan grande como quepa a lo ancho y a lo alto. */
+.sala-codigo {
+  font-size: clamp(4.5rem, min(15vw, 30vh), 17rem);
+  white-space: nowrap;
+}
+
+.sala-modulo {
+  font-size: clamp(1.8rem, min(5vw, 9vh), 5rem);
+}
+
+.sala-rotulo,
+.sala-pasa {
+  font-size: clamp(1.2rem, min(2.6vw, 4.5vh), 2.4rem);
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+
+.sala-anteriores li {
+  font-weight: 800;
+}
+
+.sala-anteriores span,
+.sala-siguientes span {
+  font-weight: 600;
+}
+
+/* ------------------------------------------ cenefa de «lugares icónicos» */
+
+/* La tira de figuras del imagotipo (la palma, el sol, el abaniquillo, el fuerte…)
+   corona las tarjetas de entrada, de registro y de portada, como la cenefa de los
+   gafetes y del fondo de escenario del manual. */
+.entrada-tarjeta,
+.acceso,
+.equipo-tarjeta,
+.hoja-texto,
+.espejo-reposo,
+.quiosco-portada > div {
+  border-top: 0;
+  background-image: url("./marca/lugares.svg");
+  background-repeat: repeat-x;
+  background-position: left top;
+  background-size: auto 16px;
+  overflow: hidden;
+}
+
+.entrada-tarjeta,
+.acceso,
+.equipo-tarjeta,
+.hoja-texto {
+  padding-top: 42px;
+}
+
+.espejo-reposo,
+.quiosco-portada > div {
+  padding-top: calc(1.8em + 16px);
+}
+
+/* Sala de espera: el botón «Activar el sonido» va fijo abajo a la derecha; la lista de
+   «Siguen» deja ese renglón libre para que no se encimen en pantallas angostas (1.8.1). */
+.sala-lado {
+  padding-bottom: 86px;
+}
+
+.sala-sonido {
+  bottom: 42px; /* libra el pie de la pantalla */
+}
+
+/* ------------------------------------------- membrete oficial de los impresos (1.9) */
+
+/* El encabezado y el pie que se cargan en el panel («Impresos y datos»). En pantalla no se
+   ven; en papel, el encabezado abre la primera hoja y el pie se repite al pie de cada una. */
+.membrete {
+  display: none;
+}
+
+@media print {
+  html .membrete,
+  html.con-hoja body > .membrete:not(#hoja) {
+    display: block !important;
+  }
+
+  .membrete-encabezado {
+    width: 100%;
+    max-height: 38mm;
+    margin: 0 0 6mm;
+    object-fit: contain;
+    object-position: left top;
+  }
+
+  /* Solo en navegadores sin cajas de margen: el pie cierra el impreso (ver comun.js). */
+  .membrete-pie {
+    width: 100%;
+    max-height: 24mm;
+    margin: 8mm 0 0;
+    object-fit: contain;
+    object-position: center bottom;
+    break-inside: avoid;
+  }
+
+  .letrero-practica {
+    display: none !important;
+  }
+}
+
+/* ------------------------------------------------------- modo de práctica (1.9) */
+
+.letrero-practica {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  margin: 0;
+  padding: 5px 14px;
+  background: #ffe9a8;
+  border-bottom: 2px solid #86662f;
+  color: #2b1b20;
+  font-size: 0.86rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+/* --------------------------------------------------- alarma del chat interno (1.10) */
+
+/* Letrero fijo arriba al centro mientras suena la alarma: se ve aunque el chat esté cerrado. */
+.alarma-chat {
+  position: fixed;
+  top: calc(var(--alto-barra, 64px) + 10px);
+  left: 50%;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(640px, calc(100vw - 20px));
+  padding: 12px 14px;
+  border: 2px solid #fff;
+  border-radius: var(--radio-grande, 16px);
+  background: var(--guinda-oscuro, #691c32);
+  color: #fff;
+  box-shadow: 0 10px 34px rgba(42, 11, 20, 0.45);
+  transform: translateX(-50%);
+  animation: alarma-entra 0.25s ease-out;
+}
+
+.alarma-chat[hidden] {
+  display: none;
+}
+
+.alarma-icono {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fff radial-gradient(circle at 50% 42%, var(--guinda, #9f2241) 0 7px, transparent 8px);
+  animation: alarma-late 0.8s ease-in-out infinite;
+}
+
+.alarma-texto {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.3;
+}
+
+.alarma-texto strong {
+  display: block;
+  font-size: 1.02rem;
+}
+
+.alarma-texto span {
+  display: block;
+  font-size: 0.88rem;
+  opacity: 0.92;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.alarma-texto em {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.84rem;
+  font-style: normal;
+  font-weight: 800;
+  color: #ffe9a8;
+}
+
+.alarma-texto em[hidden] {
+  display: none;
+}
+
+.alarma-chat .boton {
+  flex: none;
+}
+
+.alarma-chat .alarma-detener {
+  background: #fff;
+  border-color: #fff;
+  color: var(--guinda-oscuro, #691c32);
+  font-weight: 800;
+}
+
+@keyframes alarma-entra {
+  from { transform: translate(-50%, -20px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+@keyframes alarma-late {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+/* Con el chat abierto a un lado, el letrero se centra en lo que queda libre. */
+@media (min-width: 1100px) {
+  .con-ayuda .alarma-chat {
+    left: calc((100vw - min(410px, 100vw)) / 2);
+    width: min(640px, calc(100vw - 430px));
+  }
+}
+
+@media (max-width: 560px) {
+  .alarma-chat {
+    flex-wrap: wrap;
+  }
+
+  .alarma-texto {
+    flex-basis: calc(100% - 50px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alarma-chat,
+  .alarma-icono {
+    animation: none;
+  }
+}
+
+@media print {
+  .alarma-chat {
+    display: none !important;
+  }
+}
+
+/* ------------------------------------------- barra de la ventanilla: menú «Más» (1.10.2) */
+/* Las pantallas que se abren poco (la del ciudadano, la vista pública, privacidad y
+   administración) van en un menú: así la barra cabe en un renglón aun con el chat abierto.
+   Si aun así no cupiera, los enlaces bajan a un segundo renglón: nunca se esconden. */
+
+.barra-mas {
+  position: relative;
+  flex: none;
+}
+
+.barra-mas > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 2px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  border-radius: 999px;
+  color: #f6ebe0;
+  font-size: 0.88rem;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.barra-mas > summary::-webkit-details-marker {
+  display: none;
+}
+
+.barra-mas > summary::after {
+  content: "";
+  width: 0;
+  height: 0;
+  margin-top: 3px;
+  border: 4px solid transparent;
+  border-top-color: currentcolor;
+}
+
+.barra-mas > summary:hover,
+.barra-mas[open] > summary {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.barra-mas-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  min-width: 240px;
+  padding: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 14px;
+  background: var(--guinda-oscuro, #691c32);
+  box-shadow: 0 14px 34px rgba(42, 11, 20, 0.38);
+}
+
+.barra-mas-menu a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 9px;
+  color: #f6ebe0 !important;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  text-decoration: none !important;
+}
+
+.barra-mas-menu a:hover,
+.barra-mas-menu a:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff !important;
+}
+
+@media (min-width: 901px) {
+  .pagina-ventanilla .barra-enlaces {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px 14px;
+    overflow: visible;
+    padding: 4px 0;
+  }
+}
+
+@media print {
+  .barra-mas {
+    display: none !important;
+  }
+}
+
+/* Vista ciudadana en el celular (1.10.2): los atajos de inicio van en un solo renglón que se
+   desliza de lado y el logotipo se achica en pantallas bajas, para que se vean completos
+   arriba del aviso y de la caja para escribir. */
+@media (max-width: 560px) {
+  .pagina-ciudadano .atajos {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 2px 8px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+  }
+
+  .pagina-ciudadano .atajo {
+    flex: 0 0 auto;
+    min-height: 48px;
+    padding: 0 16px;
+    scroll-snap-align: start;
+  }
+
+  .pagina-ciudadano .publico-aviso {
+    font-size: 0.76rem;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 560px) and (max-height: 860px) {
+  .pagina-ciudadano .publico .charla::before {
+    height: 64px;
+    margin: 2px 0 10px;
+  }
+}
+
+@media (max-width: 560px) and (max-height: 700px) {
+  .pagina-ciudadano .publico .charla::before {
+    display: none;
+  }
+}
+
+/* Con el chat abierto en pantallas de 1100 a 1520 px, la barra cede espacio para quedar en un
+   renglón: «Ir a…» sigue en Ctrl K, la sesión aparece al pie del chat y WhatsApp queda como icono. */
+@media (min-width: 1100px) and (max-width: 1520px) {
+  body.con-ayuda .barra .abrir-paleta,
+  body.con-ayuda .barra-sesion,
+  body.con-ayuda .barra-institucion {
+    display: none;
+  }
+
+  body.con-ayuda .barra .wa-abrir {
+    padding: 2px 9px;
+  }
+
+  body.con-ayuda .barra .wa-abrir span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ======================================================================== v2.css */
+/* Atención Ciudadana 2.1 — ajustes propios de las vistas en React sobre las hojas de estilo de la versión anterior. */
+
+/* Administración: el chat interno va dentro de la página, no como panel lateral. */
+.chat-en-pagina .ayuda {
+  position: static;
+  width: 100%;
+  max-width: 780px;
+  height: max(460px, calc(100vh - 250px));
+  border: 1px solid var(--linea);
+  border-radius: var(--radio);
+  box-shadow: none;
+  overflow: hidden;
+}
+.chat-en-pagina .ayuda-cerrar { display: none; }
+
+/* Tablas del panel: el usuario, el perfil y las fechas no se parten en dos renglones. */
+.tabla td.entero, .tabla th.entero { white-space: nowrap; }
+.tabla td small { display: block; }
+
+/* Formularios de acceso dentro de «Mi cuenta». */
+.admin-contenido .acceso .entrada-tarjeta { margin: 12px 0 0; }
+
+/* Código QR del segundo factor y contraseña temporal: siempre negro sobre blanco para que la cámara lo lea. */
+.entrada-tarjeta .qr { background: #fff; padding: 6px; border-radius: 6px; }

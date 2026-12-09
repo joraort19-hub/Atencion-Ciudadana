@@ -1,0 +1,77 @@
+{
+  "_instrucciones": "Frases con las que el asistente atiende. Se pueden reescribir sin programar. Lo que va entre llaves lo llena la página: {nombre} = nombre del trámite, {mensaje} = lo que escribió la persona, {titulo} = título de la guía, {texto} = el dato que dio el catálogo, {momento} = buenos días, buenas tardes o buenas noches, {total} = número de trámites, {asistente} = nombre del asistente, {whatsapp} = número de WhatsApp de configuracion.json. Cuando hay varias frases entre corchetes, el asistente las va alternando para no repetirse.",
+  "asistente": "Asistente de Trámites",
+  "ciudadano": {
+    "portada_titulo": "{momento}, ¿en qué le puedo ayudar?",
+    "portada_texto": "Cuénteme con sus palabras lo que necesita y con gusto le digo los requisitos, el costo y a dónde acudir.",
+    "bienvenida": "{momento}. Soy el {asistente} del Ayuntamiento, un asistente virtual, y estoy aquí para ayudarle. Cuénteme con sus palabras lo que necesita, por ejemplo «quiero sacar mi acta de nacimiento» o «no sirve la lámpara de mi calle», y con gusto le digo los requisitos, el costo y a dónde acudir.",
+    "saludo": [
+      "{momento}, qué gusto saludarle. ¿Qué trámite o servicio necesita? Con gusto le oriento.",
+      "{momento}. Aquí estoy para ayudarle: cuénteme qué necesita."
+    ],
+    "gracias": [
+      "Al contrario, fue un gusto ayudarle. Si necesita algo más, aquí estoy.",
+      "Con mucho gusto. Que le vaya muy bien con su trámite; si surge otra duda, escríbame."
+    ],
+    "despedida": [
+      "Que tenga un excelente día. Aquí estaré cuando me necesite.",
+      "Hasta pronto. Le deseo mucho éxito con su trámite."
+    ],
+    "cual": "Con gusto le digo. ¿De qué trámite se trata? Escriba su nombre o lo que necesita hacer.",
+    "tramite": [
+      "Con mucho gusto le ayudo. Este es el trámite que necesita:",
+      "Claro que sí. Aquí tiene la información de «{nombre}»:",
+      "Encontré lo que busca. Este es el trámite:"
+    ],
+    "aspectos": [
+      "Claro que sí. Sobre «{nombre}»:",
+      "Con gusto. Esto es lo que necesita saber de «{nombre}»:"
+    ],
+    "opciones": [
+      "Para darle la información exacta, ¿cuál de estos trámites es el que necesita?",
+      "Encontré varios trámites parecidos. Elija el suyo y con gusto le doy los detalles:"
+    ],
+    "duda": "Quiero asegurarme de orientarle bien. Esto es lo más parecido que encontré; si ninguno es, cuénteme con otras palabras qué quiere lograr:",
+    "sin_resultado": "Disculpe, no encontré un trámite municipal para «{mensaje}». ¿Me lo podría contar con otras palabras? Por ejemplo, qué quiere lograr o qué problema tiene. Con gusto le sigo ayudando.",
+    "quiso_decir": "¿Quiso decir…?",
+    "guia": "Entiendo. «{titulo}» lleva varios trámites, pero no se preocupe: aquí tiene el orden sugerido para que no le falte nada.",
+    "area": "Con gusto le oriento. {texto}",
+    "aviso": "{texto}",
+    "pie_tramite": "Si tiene cualquier duda, pregúnteme con confianza: por ejemplo «¿cuánto cuesta?» o «¿dónde es?».",
+    "escribiendo": "Buscando la mejor respuesta para usted…",
+    "sin_conexion": "Estoy trabajando sin internet. Le muestro la información guardada en este equipo.",
+    "identidad": [
+      "Soy el {asistente}, el asistente virtual del Ayuntamiento de Acapulco. No soy una persona: soy un programa que conoce los {total} trámites del catálogo municipal, y estoy aquí para atenderle con mucho gusto. Si prefiere que le atienda alguien del personal, con gusto le digo cómo."
+    ],
+    "nombre": [
+      "Soy el {asistente}, el asistente virtual del Ayuntamiento de Acapulco. ¿En qué le puedo ayudar?"
+    ],
+    "con_persona": [
+      "Con mucho gusto. Para que le atienda alguien del personal puede escribir por WhatsApp al {whatsapp}, en horario de oficina, o acudir a la ventanilla del área responsable de su trámite. Si me dice qué trámite es, le digo a dónde ir y en qué horario."
+    ],
+    "con_persona_sin_whatsapp": [
+      "Con mucho gusto. Para que le atienda alguien del personal puede acudir a la ventanilla del área responsable de su trámite. Si me dice qué trámite es, le digo a dónde ir y en qué horario."
+    ],
+    "retomar": "Retome donde se quedó",
+    "en_linea": "En línea",
+    "etiqueta": "Asistente virtual"
+  },
+  "ventanilla": {
+    "portada_titulo": "{momento}. ¿Qué necesita la persona?",
+    "portada_texto": "Escribe con sus palabras lo que pide y elige un resultado, o presiona Enter para preguntar al asistente.",
+    "bienvenida": "Soy el asistente del catálogo ({total} trámites). Escribe lo que necesita la persona con sus propias palabras, por ejemplo «quiero sacar mi acta» o «no sirve la lámpara de mi calle». También puedes preguntar «¿cuánto cuesta?», «¿qué requisitos pide?» o «¿dónde es?» sobre el trámite que estés viendo.",
+    "saludo": "Hola. ¿Qué trámite o servicio necesita la persona?",
+    "gracias": "Con gusto. Puedes escribir otro trámite cuando quieras.",
+    "despedida": "Hasta luego.",
+    "cual": "¿De qué trámite? Escribe su nombre o lo que necesita la persona.",
+    "tramite": "Este es el trámite:",
+    "aspectos": "Sobre «{nombre}»:",
+    "opciones": "Hay varios trámites que pueden corresponder. ¿Cuál necesita la persona?",
+    "duda": "No estoy seguro de cuál es. Esto es lo más parecido que hay en el catálogo:",
+    "sin_resultado": "No encontré un trámite municipal para «{mensaje}». Prueba con otras palabras (por ejemplo, lo que la persona quiere lograr) o búscalo en el catálogo por dependencia.",
+    "quiso_decir": "¿Quisiste decir…?",
+    "guia": "«{titulo}» lleva varios trámites. Este es el orden sugerido:",
+    "area": "{texto}",
+    "aviso": "{texto}"
+  }
+}

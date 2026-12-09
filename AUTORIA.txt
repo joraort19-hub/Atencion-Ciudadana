@@ -1,0 +1,6 @@
+Atención Ciudadana — versión light (página fija con asistente de trámites)
+
+CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA.
+
+Sistema de orientación sobre trámites y servicios del H. Ayuntamiento de Acapulco de Juárez,
+derivado de la plataforma Atención Ciudadana 2.1 del mismo autor.

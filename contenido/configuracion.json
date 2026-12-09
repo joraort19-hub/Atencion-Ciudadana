@@ -1,0 +1,11 @@
+{
+  "_instrucciones": "Datos generales de la página. Cambie solo lo que está entre comillas a la derecha de los dos puntos. Después de guardar, la página se actualiza sola en unos minutos.",
+  "institucion": "H. Ayuntamiento de Acapulco de Juárez",
+  "dependencia": "Unidad Técnica de Simplificación de Trámites y Servicios",
+  "sistema": "Atención Ciudadana",
+  "whatsapp": "+52 744 107 3681",
+  "correo_reportes": "",
+  "_correo_reportes": "Correo de la persona responsable del catálogo. Lo usa el botón «Reportar un dato incorrecto». Si se deja vacío, el botón no aparece.",
+  "quiosco_espera_segundos": 90,
+  "_quiosco_espera_segundos": "En modo quiosco, segundos sin uso para volver solo a la pantalla de inicio."
+}

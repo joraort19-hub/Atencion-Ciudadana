@@ -1,0 +1,19 @@
+{
+  "_instrucciones": "Texto del aviso de privacidad que muestra la página. Se redactó a partir de lo que esta versión realmente hace; conviene que lo revise la Unidad de Transparencia. {institucion} y {dependencia} los llena la página con los datos de configuracion.json.",
+  "actualizado": "2026-12-08",
+  "preliminar": true,
+  "simplificado": [
+    "El {institucion}, a través de la {dependencia}, es responsable de esta página de orientación sobre trámites y servicios.",
+    "La página no le pide su nombre ni ningún dato personal, y no tiene servidor que guarde lo que usted escribe: las preguntas se contestan dentro de su propio equipo, con el catálogo descargado.",
+    "En este equipo se guardan solo preferencias de uso (tema, tamaño de letra, trámites favoritos e historial del día) para hacerle la página más cómoda. Puede borrarlos cuando quiera desde el botón «Borrar datos de este equipo».",
+    "Si usa el micrófono para dictar, el navegador puede enviar su voz al servicio de reconocimiento de su fabricante (Google en Chrome, Apple en Safari) para convertirla en texto. Si no lo desea, escriba en lugar de dictar.",
+    "Por favor, no escriba datos personales suyos ni de otras personas."
+  ],
+  "secciones": [
+    { "titulo": "Responsable", "parrafos": ["El {institucion}, por conducto de la {dependencia}, es responsable de esta página, que orienta sobre los trámites y servicios del catálogo municipal."] },
+    { "titulo": "Qué datos se tratan", "parrafos": ["Ninguno que le identifique. La página no tiene cuentas de usuario ni formularios con datos personales.", "Lo que escribe en el buscador se procesa en su propio navegador y no se envía a ningún servidor del Ayuntamiento.", "El sitio se publica en GitHub Pages; como cualquier sitio web, ese servicio puede registrar datos técnicos de la conexión (dirección IP, navegador) conforme a sus propias políticas."] },
+    { "titulo": "Lo que se guarda en este equipo", "parrafos": ["Preferencias de uso: tema, tamaño de letra, trámites favoritos e historial de los trámites consultados en el día. Sirven para hacer más cómoda la atención y no salen del equipo.", "Una copia del catálogo, para que la página funcione aunque se pierda la conexión."] },
+    { "titulo": "Dictado por voz", "parrafos": ["El botón de micrófono usa el reconocimiento de voz del navegador. En algunos navegadores el audio se procesa en servicios del fabricante (Google, Apple o Microsoft). El Ayuntamiento no recibe ni guarda ese audio."] },
+    { "titulo": "Sus derechos", "parrafos": ["Como la página no guarda datos personales en servidores del Ayuntamiento, no hay datos que acceder, corregir o cancelar. Para cualquier duda puede acudir a la Unidad de Transparencia del {institucion}."] }
+  ]
+}

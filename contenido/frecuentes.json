@@ -1,0 +1,14 @@
+{
+  "_instrucciones": "Trámites más consultados, a un toque. «ciudadano» son frases que se le preguntan al asistente; «ventanilla» son números de trámite con el rótulo corto que verá el personal. Se pueden agregar, quitar o cambiar de orden.",
+  "ciudadano": ["Acta de nacimiento", "Licencia de manejo", "Abrir un negocio", "Contratar agua", "Permiso para construir", "Recolección de basura"],
+  "ventanilla": [
+    { "numero": 86, "rotulo": "Copia certificada de acta" },
+    { "numero": 77, "rotulo": "Registro de nacimiento" },
+    { "numero": 158, "rotulo": "Licencia de manejo (primera vez)" },
+    { "numero": 159, "rotulo": "Licencia de manejo (refrendo)" },
+    { "numero": 21, "rotulo": "Licencia de funcionamiento" },
+    { "numero": 11, "rotulo": "Licencia de construcción" },
+    { "numero": 183, "rotulo": "Contratar agua" },
+    { "numero": 105, "rotulo": "Recolección de basura" }
+  ]
+}

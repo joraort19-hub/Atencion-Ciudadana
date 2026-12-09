@@ -1,0 +1,115 @@
+# CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA
+#
+# Publica la página en GitHub Pages cada vez que cambia algo en la rama principal (por ejemplo,
+# al subir un catalogo.xlsx nuevo o al guardar desde el panel de administración). Antes de publicar
+# revisa el Excel, repite las preguntas de prueba y mide el peso de la página: si algo está mal, se
+# detiene, la página anterior sigue en línea y el resumen de la ejecución explica qué corregir.
+name: Publicar la página
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publicar-pages
+  cancel-in-progress: false
+
+jobs:
+  revisar:
+    name: Revisar el catálogo y compilar
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: America/Mexico_City
+      PUBLICAR: ${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # el historial completo arma el registro de cambios del catálogo
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar
+        run: npm ci --no-audit --no-fund
+
+      - name: Revisar el Excel y preparar los datos
+        run: node herramientas/preparar.mjs
+
+      - name: Pruebas del asistente (contesta igual que la versión 2.1)
+        run: npm run pruebas
+
+      - name: Compilar la página
+        run: |
+          npx tsc --noEmit -p tsconfig.json
+          npx vite build
+          node herramientas/despues-de-compilar.mjs
+
+      # La única configuración que GitHub no deja hacer desde aquí: encender Pages con «GitHub Actions».
+      # Si falta, se explica en español en el resumen y se detiene (la revisión de arriba ya pasó).
+      - name: Comprobar que GitHub Pages esté encendido
+        if: env.PUBLICAR == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          tipo="$(gh api "repos/$REPO/pages" --jq .build_type 2>/dev/null || true)"
+          if [ "$tipo" = "workflow" ]; then
+            echo "GitHub Pages está encendido con «GitHub Actions»." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "## Falta un paso (solo la primera vez)"
+            echo
+            echo "El catálogo y la página están bien, pero GitHub Pages todavía no está encendido para este repositorio."
+            echo
+            echo "1. Abra **Settings › Pages** de este repositorio: https://github.com/$REPO/settings/pages"
+            echo "2. En **Build and deployment › Source** elija **GitHub Actions** (no hace falta elegir ninguna plantilla)."
+            echo "3. Vuelva a la pestaña **Actions**, abra esta ejecución y pulse **Re-run all jobs**."
+            echo
+            dueno="$(echo "${REPO%%/*}" | tr '[:upper:]' '[:lower:]')"; nombre="${REPO#*/}"
+            if [ "$(echo "$nombre" | tr '[:upper:]' '[:lower:]')" = "$dueno.github.io" ]; then url="https://$dueno.github.io/"; else url="https://$dueno.github.io/$nombre/"; fi
+            echo "En dos o tres minutos la página queda en línea en $url"
+            echo
+            echo "> Con una cuenta gratuita, GitHub Pages solo publica repositorios **públicos**."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::error title=Falta encender GitHub Pages::Abra Settings › Pages, elija Source: GitHub Actions y vuelva a ejecutar este flujo (Re-run all jobs)."
+          exit 1
+
+      - name: Preparar la publicación
+        if: env.PUBLICAR == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  publicar:
+    name: Publicar en GitHub Pages
+    needs: revisar
+    if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4
+
+      - name: Dirección de la página
+        run: |
+          {
+            echo "## La página está en línea"
+            echo
+            echo "| Para | Dirección |"
+            echo "|---|---|"
+            echo "| La ciudadanía | ${{ steps.despliegue.outputs.page_url }} |"
+            echo "| El personal de ventanilla | ${{ steps.despliegue.outputs.page_url }}#/ventanilla |"
+          } >> "$GITHUB_STEP_SUMMARY"

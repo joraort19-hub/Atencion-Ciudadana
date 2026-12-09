@@ -1,0 +1,549 @@
+/* CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA */
+/* Atención Ciudadana — temas: oscuro (de noche) y alto contraste.
+   Los tres temas siguen el manual de identidad gráfica (ver css/identidad.css):
+   claro = textura de patrón beige; oscuro = textura de patrón guinda con el logotipo
+   dorado; alto contraste = logotipo a una tinta, sin texturas.
+   Aquí solo cambian las superficies y las tintas; lo demás las toma de estas variables. */
+
+/* ---------------------------------------------------- botones en la barra */
+
+.barra-tema {
+  display: flex;
+  gap: 6px;
+  margin-left: 16px;
+}
+
+.barra-enlaces + .barra-tema,
+.barra-sesion + .barra-tema {
+  margin-left: 16px;
+}
+
+.barra > .barra-marca + .barra-tema {
+  margin-left: auto;
+}
+
+.tema-boton {
+  min-height: 32px;
+  padding: 2px 10px;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #f6ebe0;
+  font: inherit;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tema-boton:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.tema-boton[aria-pressed="true"] {
+  background: #fff;
+  border-color: #fff;
+  color: #2a1f23;
+  font-weight: 600;
+}
+
+.tema-boton:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  /* En pantallas chicas queda un solo botón, que recorre los cuatro temas. */
+  #tema-contraste {
+    display: none;
+  }
+
+  .barra-tema {
+    margin-left: auto;
+  }
+}
+
+@media print {
+  .barra-tema {
+    display: none !important;
+  }
+}
+
+/* ------------------------------------------------------------ tema oscuro */
+
+@media screen {
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]),
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) body {
+    /* «Textura de patrón guinda» del manual: superficies en guinda profundo, letra en
+       beige claro y acentos en dorado (el logotipo va en su versión dorada). */
+    --papel: #3d1320;
+    --crema: #4a1727;
+    --crema-claro: #2a0b14;
+    --tinta: #f7efe3;
+    --tinta-suave: #dccabb;
+    --linea: #6e3545;
+    --arena: #5a2333;
+    --acento: #e8c98f;
+    --acento-fuerte: #f6e2bb;
+    --alerta-texto: #ffb4a8;
+    --bien-texto: #9ad7a4;
+    --dato: #d7b57a;
+    --dato-fuerte: #e8c98f;
+    --dorado-texto: #e2c89a;
+    --borde-campo: #a98792;
+    --sombra: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px rgba(0, 0, 0, 0.35);
+    --patron: url("./marca/patron-guinda.png");
+    --logo-emblema: url("./marca/emblema-dorado.svg");
+    --logo-acapulco: url("./marca/acapulco-emblema-dorado.svg");
+    --logo-institucional: url("./marca/institucional-dorado.svg");
+    --logo-imagotipo: url("./marca/imagotipo-dorado.svg");
+    --fondo-barra: linear-gradient(100deg, #691c32 0%, #5a1629 60%, #47101f 100%);
+    color-scheme: dark;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) body {
+    background: var(--crema-claro);
+  }
+
+  /* Reglas con un color claro fijo. */
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .mensaje {
+    background: #1f2b22;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .mensaje.error,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .nota-costo.vencido,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .aviso-general,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .ayuda-error {
+    background: #3a1f1f;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pagina-ciudadano .opcion:focus-visible {
+    background: #551b2c;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pagina-ciudadano .publico-aviso {
+    background: #4a1727;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pagina-ciudadano :focus-visible,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pagina-espejo :focus-visible {
+    outline-color: #fff;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .barra-ayuda {
+    border-color: #ddc9a3;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .bahia-barco.espera .bahia-mayor { fill: var(--dato); }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .bahia-barco.espera .bahia-foque { fill: #bc955c; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .bahia-casco { fill: #ddc9a3; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .bahia-mastil { stroke: #ddc9a3; }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .aviso-hora {
+    color: var(--tinta-suave);
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .campo,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) select,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) textarea {
+    background: #2a0b14;
+    color: var(--tinta);
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .revision-aviso .revision-estado,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .opcion-guia .opcion-numero {
+    color: #2a0b14;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .etiqueta-dato {
+    background: #f7efe3;
+    color: #2a0b14;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) dialog {
+    background: var(--papel);
+    color: var(--tinta);
+  }
+
+  /* El paisaje de noche: luna, estrellas y mar oscuro. */
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .paisaje-sol {
+    background: #efe6d6;
+    box-shadow: 0 0 0 26px rgba(239, 230, 214, 0.1), 0 0 0 62px rgba(239, 230, 214, 0.05);
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .paisaje-sol::after {
+    /* la sombra que la vuelve luna creciente */
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: #2a0b14;
+    transform: translate(26%, -14%) scale(0.86);
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .paisaje-sol {
+    overflow: hidden;
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .ola-lejos path { fill: #47182a; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .ola-media path { fill: #561f31; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .ola-cerca path { fill: rgba(110, 42, 62, 0.9); }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .paisaje-reflejo span {
+    background: rgba(239, 230, 214, 0.5);
+  }
+
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .paisaje-estrellas {
+    display: block;
+  }
+
+  /* La Quebrada de noche: rocas en silueta, el mirador con luz en las ventanas y la
+     veladora del altar encendida. */
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-lejos { fill: #33101b; opacity: 0.9; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-grieta { fill: #1a060c; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-roca { fill: #47182a; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-luz { fill: #5a2234; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-cara { fill: #2a0b14; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-veta { stroke: #6e3545; opacity: 0.45; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-monte { fill: #2b2a20; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma { stroke: #2b2a20; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-tronco { fill: #3f2822; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-anillo { stroke: #1b0f0d; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-hoja { fill: #39402d; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-hoja.atras { fill: #2b3122; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-luz { stroke: #6a4a3a; opacity: 0.5; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-nervio { stroke: #262b1e; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-palma-coco { fill: #3a2418; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-cueva-sombra { fill: #2a0b14; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-cueva-filo { stroke: #e8c98f; opacity: 0.22; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .cueva-f1 { stop-color: #10040a; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .cueva-f2 { stop-color: #1d0710; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-cueva-roca { fill: #12050a; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .cueva-a0 { stop-color: #1c0a12; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .cueva-a1 { stop-color: #0a0306; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-cueva-brillo { stroke: rgba(232, 201, 143, 0.32); }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-muro { fill: #5a2333; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-muro-sombra { fill: #47182a; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-techo { fill: #4a1727; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-ventana { fill: #e8c77a; opacity: 0.85; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-baranda { stroke: #7a6648; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-altar { fill: #5a2333; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-vela { fill: #f2d48a; filter: drop-shadow(0 0 3px #f2d48a); }
+  /* El clavadista con sus antorchas y los faroles de las lanchas están en paisaje.css. */
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-onda { stroke: #f1e3cd; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-gotas { fill: #f1e3cd; stroke: none; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-chapuzon { stroke: none; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-agua { fill: #561f31; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-espuma { fill: #dccabb; opacity: 0.5; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-espuma-lenta { fill: none; stroke: #dccabb; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .q-chapuzon { fill: #dccabb; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .estado-punto.bien { background: #9ad7a4; box-shadow: 0 0 0 3px rgba(154, 215, 164, 0.2); }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .lancha-casco { fill: #5a2333; stroke: #7d4353; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .lancha-cerca .lancha-casco { fill: #47182a; stroke: #6e3545; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .lancha-franja { fill: #33101b; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .lancha-motor,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pescador-cabeza { fill: #1a060c; stroke: #1a060c; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pescador { stroke: #1a060c; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .pescador-sombrero { fill: #6e3545; stroke: #6e3545; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .cana-vara { stroke: #1a060c; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .cana-sedal { stroke: #dccabb; opacity: 0.35; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .atarraya { fill: rgba(220, 202, 187, 0.15); stroke: #dccabb; }
+}
+
+/* --------------------------------------------------------- alto contraste */
+
+@media screen {
+  html[data-tema="contraste"],
+  html[data-tema="contraste"] body {
+    --papel: #ffffff;
+    --crema: #ffffff;
+    --crema-claro: #ffffff;
+    --tinta: #000000;
+    --tinta-suave: #1f1f1f;
+    --linea: #000000;
+    --guinda: #691c32;
+    --guinda-oscuro: #4a1223;
+    --acento: #691c32;
+    --acento-fuerte: #4a1223;
+    --alerta: #7a0f0f;
+    --bien: #1d4d27;
+    --dato: #691c32;
+    --dorado-texto: #4a1223;
+    --borde-campo: #000000;
+    --sombra: none;
+    /* Logotipo en su versión a una tinta (guinda oscuro oficial), sin texturas. */
+    --logo-barra: url("./marca/emblema-blanco.svg");
+    --logo-emblema: url("./marca/emblema-tinta.svg");
+    --logo-acapulco: url("./marca/acapulco-emblema-tinta.svg");
+    --logo-institucional: url("./marca/institucional-tinta.svg");
+    --logo-imagotipo: url("./marca/imagotipo-tinta.svg");
+    --fondo-barra: none;
+  }
+
+  html[data-tema="contraste"] body::before {
+    display: none;
+  }
+
+  html[data-tema="contraste"] .barra {
+    background-image: none;
+    background-color: var(--guinda-oscuro);
+  }
+
+  /* Sin cenefa de figuras: un filete liso en su lugar. */
+  html[data-tema="contraste"] .entrada-tarjeta,
+  html[data-tema="contraste"] .acceso,
+  html[data-tema="contraste"] .equipo-tarjeta,
+  html[data-tema="contraste"] .hoja-texto,
+  html[data-tema="contraste"] .espejo-reposo,
+  html[data-tema="contraste"] .quiosco-portada > div {
+    background-image: none;
+    border: 2px solid #000;
+    border-top: 8px solid var(--guinda-oscuro);
+  }
+
+  html[data-tema="contraste"] .sala-lado {
+    background-image: none;
+  }
+
+  html[data-tema="contraste"] body {
+    background: #fff;
+  }
+
+  html[data-tema="contraste"] .paisaje {
+    display: none !important;
+  }
+
+  html[data-tema="contraste"] a {
+    text-decoration: underline;
+  }
+
+  html[data-tema="contraste"] :focus-visible {
+    outline: 4px solid #000 !important;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 8px var(--dorado) !important;
+  }
+
+  html[data-tema="contraste"] .opcion,
+  html[data-tema="contraste"] .campo,
+  html[data-tema="contraste"] .ficha,
+  html[data-tema="contraste"] .tabla th,
+  html[data-tema="contraste"] .tabla td {
+    border-color: #000;
+  }
+
+  html[data-tema="contraste"] .opcion,
+  html[data-tema="contraste"] .campo {
+    border-width: 3px;
+  }
+
+  html[data-tema="contraste"] .mensaje,
+  html[data-tema="contraste"] .mensaje.error,
+  html[data-tema="contraste"] .nota-costo.vencido {
+    background: #fff;
+    border: 2px solid #000;
+  }
+
+  html[data-tema="contraste"] .requisito input:checked + span,
+  html[data-tema="contraste"] .espejo-requisitos li.trae {
+    opacity: 1;
+  }
+}
+
+/* Tema oscuro: al pasar o tocar una guía, su rótulo «Guía» queda en blanco sobre guinda
+   (antes quedaba oscuro sobre guinda y casi no se leía). */
+@media screen {
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .opcion-guia:hover .opcion-numero,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .opcion-guia:focus-visible .opcion-numero,
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) .opcion-guia[aria-current="true"] .opcion-numero {
+    color: #fff;
+  }
+}
+
+/* ============================================================================================
+   Tres temas nuevos con la paleta del manual de identidad gráfica (guinda #9F2241, guinda oscuro
+   #691C32, dorado #BC955C y beige #DDC9A3) y la tipografía Avenir. Llamativos, pero sin estorbar
+   la lectura: las superficies de texto conservan contraste AA.
+   ============================================================================================ */
+
+@media screen {
+  /* ------------------------------------------------------------ Atardecer: la hora dorada */
+  html[data-tema="atardecer"] {
+    --papel: #fff7ee;
+    --papel-ficha: #fff0e2;
+    --crema: #fbe6d2;
+    --crema-claro: #fdf0e3;
+    --tinta: #34121c;
+    --tinta-suave: #6b4248;
+    --linea: #efcaa8;
+    --arena: #f2cfa6;
+    --dato: #8a5520;
+    --dorado-texto: #87501b;
+    --borde-campo: #b88a7a;
+    --suave: rgba(159, 34, 65, 0.07);
+    --sombra: 0 1px 2px rgba(105, 28, 50, 0.08), 0 12px 30px rgba(160, 70, 40, 0.14);
+    --fondo-barra: linear-gradient(100deg, #691c32 0%, #9f2241 50%, #b8683f 100%);
+  }
+  html[data-tema="atardecer"] body {
+    background: linear-gradient(180deg, #fbe7d1 0%, #f8d9b9 55%, #f1c39b 100%) fixed;
+  }
+  html[data-tema="atardecer"] body::before { opacity: 0.55; }
+  html[data-tema="atardecer"] .franja { background: linear-gradient(90deg, #bc955c, #e7a45e 50%, #bc955c); }
+
+  /* ------------------------------------------------------------ Cristal: paneles translúcidos */
+  html[data-tema="cristal"] {
+    --papel: rgba(255, 252, 247, 0.74);
+    --papel-ficha: rgba(255, 250, 243, 0.8);
+    --crema: rgba(250, 243, 233, 0.7);
+    --crema-claro: #f4ebe1;
+    --tinta: #24151b;
+    --tinta-suave: #574349;
+    --linea: rgba(188, 149, 92, 0.42);
+    --dorado-texto: #74531e;
+    --borde-campo: rgba(105, 28, 50, 0.38);
+    --suave: rgba(159, 34, 65, 0.06);
+    --sombra: 0 1px 0 rgba(255, 255, 255, 0.7) inset, 0 18px 40px rgba(105, 28, 50, 0.14);
+    --fondo-barra: linear-gradient(100deg, rgba(159, 34, 65, 0.86) 0%, rgba(105, 28, 50, 0.86) 100%);
+  }
+  html[data-tema="cristal"] body {
+    background: radial-gradient(70% 60% at 12% 18%, rgba(159, 34, 65, 0.16), transparent 70%),
+      radial-gradient(60% 55% at 88% 22%, rgba(188, 149, 92, 0.28), transparent 70%),
+      radial-gradient(80% 60% at 50% 100%, rgba(221, 201, 163, 0.55), transparent 70%), #f6eee5;
+    background-attachment: fixed;
+  }
+  html[data-tema="cristal"] body::before { opacity: 0.4; }
+  html[data-tema="cristal"] .dialogo-cabeza {
+    background-color: transparent;
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+  /* El vidrio de la barra va en una capa aparte: si la barra misma llevara el desenfoque, los paneles
+     fijos que salen de ella (temas y voz, abajo en el celular) quedarían atrapados dentro de la barra. */
+  /* La barra con su capa de vidrio forma su propio grupo: se sube por encima del contenido para que los
+     paneles que salen de ella (temas y voz) nunca queden debajo de la búsqueda o de las tarjetas. */
+  html[data-tema="cristal"] .barra { background-color: transparent; isolation: isolate; z-index: 40; }
+  html[data-tema="cristal"] .barra::before {
+    content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    backdrop-filter: blur(16px) saturate(1.3);
+  }
+  html[data-tema="cristal"] :is(.pagina-ciudadano .publico, .ficha, .tarjeta-tramite, .pagina-ciudadano .dato, .dialogo, .ficha-vacia, .aviso-bloque,
+    .pagina-ventanilla .lado, .tema-panel, .barra-mas-menu, .cambio, .estado-lista > div, .pie-institucional, .redactar, .quiosco-aviso, .novedad) {
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+    border-color: rgba(255, 255, 255, 0.6);
+  }
+  html[data-tema="cristal"] .pagina-ciudadano .publico {
+    background: linear-gradient(180deg, rgba(255, 253, 249, 0.66), rgba(255, 250, 244, 0.58));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.55), 0 30px 80px rgba(105, 28, 50, 0.16);
+  }
+  html[data-tema="cristal"] .atajo,
+  html[data-tema="cristal"] .portada-explorar {
+    background: rgba(255, 255, 255, 0.55);
+    border-color: rgba(159, 34, 65, 0.55);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  html[data-tema="cristal"] .barra { box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.25), 0 10px 30px rgba(105, 28, 50, 0.18); }
+  html[data-tema="cristal"] .franja { background: linear-gradient(90deg, rgba(188, 149, 92, 0.2), #e8cf9f 50%, rgba(188, 149, 92, 0.2)); }
+  html[data-tema="cristal"] :is(.campo, select, textarea) { background: rgba(255, 255, 255, 0.82); }
+  html[data-tema="cristal"] .opcion { background: rgba(255, 255, 255, 0.62); }
+  html[data-tema="cristal"] .ruta { background: rgba(255, 250, 244, 0.7); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+
+  /* ------------------------------------------------------------ Gala: negro guinda y oro */
+  html[data-tema="gala"],
+  html[data-tema="gala"] body {
+    --papel: #1d0b12;
+    --papel-ficha: #26101a;
+    --crema: #170910;
+    --crema-claro: #12070c;
+    --tinta: #f7ecdc;
+    --tinta-suave: #d4c0a6;
+    --linea: rgba(188, 149, 92, 0.34);
+    --arena: #3a2219;
+    --acento: #e2c28c;
+    --acento-fuerte: #f3ddb3;
+    --dato: #e2c28c;
+    --dato-fuerte: #f3ddb3;
+    --dorado-texto: #e2c28c;
+    --borde-campo: #8d7350;
+    --suave: rgba(226, 194, 140, 0.07);
+    --sombra: 0 1px 2px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.55);
+    --patron: url("./marca/patron-guinda.png");
+    --fondo-barra: linear-gradient(100deg, #12070c 0%, #2a0d18 55%, #3d1320 100%);
+    color-scheme: dark;
+  }
+  html[data-tema="gala"] body { background: radial-gradient(90% 70% at 50% 0%, #2a0d18, #12070c 70%) fixed; }
+  html[data-tema="gala"] body::before { opacity: 0.22; }
+  html[data-tema="gala"] .barra { border-bottom: 1px solid rgba(226, 194, 140, 0.45); }
+  html[data-tema="gala"] .franja { background: linear-gradient(90deg, #6b5330, #e2c28c 50%, #6b5330); height: 3px; }
+  html[data-tema="gala"] .boton:not(.boton-claro) {
+    background: linear-gradient(180deg, #e9cf98, #bc955c);
+    border-color: #bc955c;
+    color: #1d0b12;
+  }
+  html[data-tema="gala"] .boton:not(.boton-claro):hover { background: linear-gradient(180deg, #f3ddb3, #c9a46a); }
+  html[data-tema="gala"] .boton-claro { background: transparent; border-color: rgba(226, 194, 140, 0.6); color: #e9cf98; }
+  html[data-tema="gala"] .opcion-numero,
+  html[data-tema="gala"] .tarjeta-icono,
+  html[data-tema="gala"] .frecuente-numero,
+  html[data-tema="gala"] .ficha-placa {
+    background: linear-gradient(160deg, #3d1320, #24080f);
+    color: #e9cf98;
+    box-shadow: inset 0 0 0 1px rgba(226, 194, 140, 0.45);
+  }
+  html[data-tema="gala"] .turno-persona p { background: linear-gradient(135deg, #3d1320, #24080f) !important; color: #f7ecdc; box-shadow: inset 0 0 0 1px rgba(226, 194, 140, 0.45), 0 6px 16px rgba(0, 0, 0, 0.4) !important; }
+  html[data-tema="gala"] .portada h1,
+  html[data-tema="gala"] .ficha h1,
+  html[data-tema="gala"] .tarjeta-tramite h3 { color: #f0d7a6; }
+  html[data-tema="gala"] .atajo { border-color: rgba(226, 194, 140, 0.7); color: #f0d7a6; background: transparent; }
+  html[data-tema="gala"] .atajo:hover { background: rgba(226, 194, 140, 0.12); }
+}
+
+/* ------------------------------------------------------------ selector de temas */
+.selector-tema { position: relative; }
+.tema-abrir { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; }
+.tema-punto { flex: none; width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75); }
+.muestra-auto { background: conic-gradient(from 200deg, #fbf8f3 0 33%, #e8954f 0 66%, #3d1320 0); }
+.muestra-claro { background: linear-gradient(135deg, #fbf8f3 0 55%, #9f2241 55%); }
+.muestra-atardecer { background: linear-gradient(160deg, #fbe3c8 0%, #f2a24f 55%, #9f2241 100%); }
+.muestra-cristal { background: radial-gradient(circle at 30% 30%, rgba(159, 34, 65, 0.45), transparent 60%), radial-gradient(circle at 75% 70%, rgba(188, 149, 92, 0.7), transparent 60%), #f6eee5; }
+.muestra-oscuro { background: linear-gradient(135deg, #3d1320 0 55%, #e8c98f 55%); }
+.muestra-gala { background: linear-gradient(135deg, #12070c 0 60%, #bc955c 60% 70%, #12070c 70%); }
+.muestra-contraste { background: linear-gradient(135deg, #fff 0 50%, #000 50%); }
+.tema-panel {
+  position: absolute; right: 0; top: calc(100% + 12px); z-index: 60;
+  width: min(380px, calc(100vw - 20px)); padding: 16px; border-radius: 20px;
+  background: var(--papel); color: var(--tinta); border: 1px solid var(--linea);
+  box-shadow: 0 24px 60px rgba(42, 8, 18, 0.35);
+  animation: tema-entra 160ms ease-out;
+}
+@keyframes tema-entra { from { opacity: 0; transform: translateY(-6px); } }
+.tema-panel-titulo { margin: 0 0 10px; font-weight: 800; font-size: 0.95rem; color: var(--acento-fuerte); }
+.tema-opciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tema-opcion {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px; text-align: left;
+  border: 1.5px solid var(--linea); border-radius: 14px; background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+.tema-opcion:hover { border-color: var(--acento); background: var(--suave); }
+.tema-opcion[aria-pressed="true"] { border-color: var(--acento); box-shadow: 0 0 0 3px rgba(188, 149, 92, 0.35); }
+.tema-muestra { position: relative; flex: none; width: 46px; height: 36px; border-radius: 9px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); }
+.tema-muestra i { position: absolute; left: 0; right: 0; top: 0; height: 9px; background: rgba(105, 28, 50, 0.85); }
+.tema-muestra b { position: absolute; left: 8px; right: 8px; top: 14px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.85); }
+.tema-muestra em { position: absolute; left: 8px; top: 24px; width: 14px; height: 6px; border-radius: 3px; background: #bc955c; }
+.muestra-oscuro.tema-muestra i, .muestra-gala.tema-muestra i { background: rgba(0, 0, 0, 0.55); }
+.muestra-oscuro.tema-muestra b, .muestra-gala.tema-muestra b { background: rgba(255, 240, 220, 0.3); }
+.tema-texto { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.tema-texto strong { font-size: 0.92rem; }
+.tema-texto small, .tema-contraste small { color: var(--tinta-suave); font-size: 0.74rem; }
+.tema-contraste { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding: 10px; border-radius: 12px; background: var(--suave); cursor: pointer; }
+.tema-contraste input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--guinda); }
+.tema-contraste span { display: flex; flex-direction: column; }
+.tema-cerrar { display: none; align-items: center; justify-content: center; gap: 6px; width: 100%; margin-top: 10px; min-height: 44px; border: 1px solid var(--linea); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-weight: 700; }
+@media (max-width: 640px) {
+  .tema-rotulo { display: none; }
+  .tema-abrir { padding: 2px 8px; }
+  .tema-panel { position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); width: auto; max-height: 80vh; overflow: auto; }
+  .tema-opcion { min-height: 60px; }
+  .tema-cerrar { display: flex; }
+}
+@media print { .selector-tema { display: none !important; } }

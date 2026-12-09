@@ -1,0 +1,66 @@
+{
+  "id": "./",
+  "name": "Trámites y servicios — Atención Ciudadana",
+  "short_name": "Trámites",
+  "description": "Requisitos, costos, horarios y a dónde acudir para los trámites del H. Ayuntamiento de Acapulco de Juárez.",
+  "lang": "es-MX",
+  "dir": "ltr",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "orientation": "any",
+  "background_color": "#faf6f0",
+  "theme_color": "#9f2241",
+  "categories": [
+    "government",
+    "utilities"
+  ],
+  "icons": [
+    {
+      "src": "static/iconos/icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "static/iconos/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "static/iconos/icono-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Preguntar por un trámite",
+      "short_name": "Trámites",
+      "url": "./#/",
+      "icons": [
+        {
+          "src": "static/iconos/icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Ventanilla (personal)",
+      "short_name": "Ventanilla",
+      "url": "./#/ventanilla",
+      "icons": [
+        {
+          "src": "static/iconos/icono-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

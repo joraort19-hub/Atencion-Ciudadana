@@ -1,0 +1,10 @@
+{
+  "_instrucciones": "Acceso cifrado del panel de administración. No contiene la contraseña ni el token a la vista. Si lo borra, el panel pedirá configurarse de nuevo.",
+  "version": 2,
+  "kdf": "PBKDF2-SHA256",
+  "iteraciones": 1000000,
+  "sal": "J8o2Y7bDP3yYqz5O3oBARw==",
+  "verificador": "VrZRLDov+vFcF74Cp9tEWVqHx+ozrnHd3+xMNSDhdVg=",
+  "repositorio": "",
+  "creado": "2026-12-08T23:59:14.517Z"
+}

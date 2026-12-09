@@ -1,0 +1,34 @@
+{
+  "name": "atencion-ciudadana-light",
+  "version": "2.1.0-light.2",
+  "description": "Atención Ciudadana · versión light: página fija con asistente de trámites, publicada desde GitHub",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "datos": "node herramientas/preparar.mjs",
+    "revisar": "node herramientas/preparar.mjs --solo-revisar",
+    "dev": "node herramientas/preparar.mjs && vite",
+    "tipos": "tsc --noEmit -p tsconfig.json",
+    "compilar": "node herramientas/preparar.mjs && tsc --noEmit -p tsconfig.json && vite build && node herramientas/despues-de-compilar.mjs",
+    "previa": "vite preview",
+    "pruebas": "node --test pruebas/*.test.mjs"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "exceljs": "^4.4.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}

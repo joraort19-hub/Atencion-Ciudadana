@@ -1,0 +1,128 @@
+// CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA
+// Después de compilar: arma el service worker con la lista de archivos de esta versión (para que la página
+// funcione sin internet) y revisa el «presupuesto» de tamaño (propuesta 20): si una actualización hace que la
+// página pese de más, la publicación se detiene y lo dice.
+import { createHash } from "node:crypto";
+import { appendFileSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { join, relative, sep } from "node:path";
+import { gzipSync } from "node:zlib";
+
+const raiz = join(import.meta.dirname, "..");
+const dist = join(raiz, "dist");
+const paquete = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8"));
+
+function archivos(carpeta) {
+  return readdirSync(carpeta).flatMap((n) => {
+    const ruta = join(carpeta, n);
+    return statSync(ruta).isDirectory() ? archivos(ruta) : [ruta];
+  });
+}
+const todos = archivos(dist).map((r) => relative(dist, r).split(sep).join("/"));
+// Lo indispensable para abrir la página sin internet. Los datos se guardan aparte (cambian más seguido).
+// El panel de administración (assets/admin-*) no se guarda: sin internet no puede hablar con GitHub.
+const esAdmin = (r) => r.startsWith("assets/admin-");
+const previos = todos.filter((r) => !r.startsWith("datos/") && r !== "sw.js" && !esAdmin(r) && !/\.(map|gz)$/.test(r));
+const huella = createHash("sha256").update(previos.map((r) => r + ":" + statSync(join(dist, r)).size + ":" + createHash("sha1").update(readFileSync(join(dist, r))).digest("hex")).join("\n")).digest("hex").slice(0, 12);
+
+const sw = `/* Atención Ciudadana — service worker (generado al compilar; no se edita a mano).
+   Guarda la página y el catálogo en el equipo: así abre al instante y funciona sin internet. */
+const VERSION = ${JSON.stringify(paquete.version + "-" + huella)};
+const PAGINA = "ac-pagina-" + VERSION;
+const DATOS = "ac-datos";
+const PREVIOS = ${JSON.stringify(previos)};
+
+self.addEventListener("install", (e) => {
+  e.waitUntil((async () => {
+    const pagina = await caches.open(PAGINA);
+    await pagina.addAll(PREVIOS.map((r) => new Request(r, { cache: "reload" })));
+    // El catálogo vigente también se guarda desde la primera visita.
+    try {
+      const v = await fetch("datos/version.json", { cache: "no-store" });
+      const datos = await caches.open(DATOS);
+      await datos.put("datos/version.json", v.clone());
+      const version = await v.json();
+      await datos.addAll(["datos/catalogo.json?v=" + version.catalogo, "datos/contenido.json?v=" + version.contenido]);
+    } catch (e) { /* sin red: se guardará en la siguiente visita */ }
+  })());
+});
+
+self.addEventListener("activate", (e) => {
+  e.waitUntil((async () => {
+    for (const nombre of await caches.keys()) if (nombre.startsWith("ac-pagina-") && nombre !== PAGINA) await caches.delete(nombre);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener("message", (e) => { if (e.data && e.data.tipo === "activar") self.skipWaiting(); });
+
+async function primeroRed(peticion, cache, clave) {
+  try {
+    const r = await fetch(peticion, { cache: "no-store" });
+    if (r.ok) (await caches.open(cache)).put(clave || peticion, r.clone());
+    return r;
+  } catch (e) {
+    const guardada = await caches.match(clave || peticion);
+    if (guardada) return guardada;
+    throw e;
+  }
+}
+
+async function primeroGuardado(peticion, cache) {
+  const guardada = await caches.match(peticion);
+  if (guardada) return guardada;
+  const r = await fetch(peticion);
+  if (r.ok) {
+    const c = await caches.open(cache);
+    await c.put(peticion, r.clone());
+    // De cada archivo de datos solo se conserva la versión más reciente.
+    const ruta = new URL(peticion.url).pathname;
+    for (const k of await c.keys()) if (new URL(k.url).pathname === ruta && k.url !== peticion.url) await c.delete(k);
+  }
+  return r;
+}
+
+self.addEventListener("fetch", (e) => {
+  const p = e.request;
+  if (p.method !== "GET") return;
+  const url = new URL(p.url);
+  if (url.origin !== self.location.origin) return;
+  const ruta = url.pathname.slice(new URL(self.registration.scope).pathname.length);
+  if (p.mode === "navigate") { e.respondWith(primeroRed(p, PAGINA, "index.html").catch(() => caches.match("index.html"))); return; }
+  if (ruta === "datos/version.json" || ruta === "datos/cambios.json") { e.respondWith(primeroRed(p, DATOS, "datos/" + ruta.split("/").pop())); return; }
+  if (ruta.startsWith("datos/")) { e.respondWith(url.search ? primeroGuardado(p, DATOS) : primeroRed(p, DATOS)); return; }
+  e.respondWith(caches.match(p, { ignoreSearch: ruta.startsWith("static/css/") }).then((g) => g || fetch(p).then((r) => {
+    if (r.ok && (ruta.startsWith("assets/") || ruta.startsWith("static/"))) { const copia = r.clone(); caches.open(PAGINA).then((c) => c.put(p, copia)); }
+    return r;
+  })));
+});
+`;
+writeFileSync(join(dist, "sw.js"), sw);
+
+// ------------------------------------------------------------------ presupuesto de tamaño (propuesta 20)
+const gz = (r) => gzipSync(readFileSync(join(dist, r)), { level: 9 }).length;
+const kb = (n) => (n / 1024).toFixed(0) + " KB";
+const js = todos.filter((r) => r.startsWith("assets/") && r.endsWith(".js") && !esAdmin(r));
+const jsAdmin = todos.filter((r) => esAdmin(r) && r.endsWith(".js"));
+const indice = readFileSync(join(dist, "index.html"), "utf8");
+const inicial = js.filter((r) => indice.includes(r));
+const PRESUPUESTO = {
+  "JavaScript de arranque (comprimido)": [inicial.reduce((s, r) => s + gz(r), 0), 125 * 1024],
+  "Todo el JavaScript (comprimido)": [js.reduce((s, r) => s + gz(r), 0), 200 * 1024],
+  "Catálogo (comprimido)": [gz("datos/catalogo.json"), 260 * 1024],
+  "Hojas de estilo (comprimidas)": [todos.filter((r) => r.endsWith(".css") && !esAdmin(r)).reduce((s, r) => s + gz(r), 0), 90 * 1024],
+  "Panel de administración (solo se descarga al abrirlo)": [jsAdmin.reduce((s, r) => s + gz(r), 0), 420 * 1024],
+};
+let excedido = false;
+const filas = ["## Peso de la página", "", "| Parte | Peso | Límite |", "|---|---|---|"];
+for (const [nombre, [peso, limite]] of Object.entries(PRESUPUESTO)) {
+  const mal = peso > limite;
+  excedido ||= mal;
+  console.log(`${mal ? "EXCEDIDO" : "bien    "}  ${nombre}: ${kb(peso)} (límite ${kb(limite)})`);
+  filas.push(`| ${mal ? "❌" : "✅"} ${nombre} | ${kb(peso)} | ${kb(limite)} |`);
+}
+if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, filas.join("\n") + "\n");
+console.log(`Service worker listo: ${previos.length} archivos para trabajar sin internet (versión ${huella}).`);
+if (excedido) {
+  console.log("::error title=Peso de la página::La página creció más de lo permitido. Revise el último cambio antes de publicar.");
+  process.exit(1);
+}

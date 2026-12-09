@@ -1,0 +1,58 @@
+# CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA
+#
+# Vuelta atrás con un clic: deja el catálogo como estaba en una versión anterior y vuelve a publicar.
+# Uso: pestaña «Actions» › «Restaurar una versión del catálogo» › «Run workflow», y escriba el código
+# de la versión (lo muestra la página «Cambios del catálogo», por ejemplo 3f2a9c1).
+# No borra nada: guarda la versión elegida como un cambio nuevo, así que también se puede deshacer.
+name: Restaurar una versión del catálogo
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Código de la versión (7 letras o números; está en la página «Cambios del catálogo»)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  restaurar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 0
+
+      - name: Traer el Excel de esa versión
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="$(echo "$VERSION" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+          if ! [[ "$VERSION" =~ ^[0-9a-f]{7,40}$ ]]; then
+            echo "::error title=Código no válido::El código de versión lleva 7 letras o números (0-9 y a-f), por ejemplo 3f2a9c1."
+            exit 1
+          fi
+          if ! git cat-file -e "$VERSION:catalogo/catalogo.xlsx" 2>/dev/null; then
+            echo "::error title=Versión no encontrada::No hay un catálogo guardado con el código $VERSION."
+            exit 1
+          fi
+          git checkout "$VERSION" -- catalogo/catalogo.xlsx
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --cached --quiet; then
+            echo "El catálogo ya es igual a la versión $VERSION: no hay nada que restaurar." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git commit -m "Restaurar el catálogo a la versión $VERSION"
+          git push origin "HEAD:${{ github.event.repository.default_branch }}"
+          echo "Catálogo restaurado a la versión **$VERSION**. La página se vuelve a publicar en unos minutos." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Volver a publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publicar.yml --ref "${{ github.event.repository.default_branch }}"
