@@ -4,6 +4,8 @@
 # al subir un catalogo.xlsx nuevo o al guardar desde el panel de administración). Antes de publicar
 # revisa el Excel, repite las preguntas de prueba y mide el peso de la página: si algo está mal, se
 # detiene, la página anterior sigue en línea y el resumen de la ejecución explica qué corregir.
+# Si un archivo llegó con otro nombre (por ejemplo «catalogo (1).xlsx» al subirlo a mano), se acomoda
+# con el nombre de siempre y, si la publicación sale bien, ese acomodo se guarda en el repositorio.
 name: Publicar la página
 
 on:
@@ -26,6 +28,10 @@ jobs:
     name: Revisar el catálogo y compilar
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: write # solo para guardar el acomodo de archivos subidos con otro nombre
+      pages: write
+      id-token: write
     env:
       TZ: America/Mexico_City
       PUBLICAR: ${{ github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch }}
@@ -41,6 +47,10 @@ jobs:
 
       - name: Instalar
         run: npm ci --no-audit --no-fund
+
+      - name: Acomodar archivos subidos con otro nombre
+        id: acomodo
+        run: node herramientas/ordenar-subidos.mjs --commit
 
       - name: Revisar el Excel y preparar los datos
         run: node herramientas/preparar.mjs
@@ -84,6 +94,17 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           echo "::error title=Falta encender GitHub Pages::Abra Settings › Pages, elija Source: GitHub Actions y vuelva a ejecutar este flujo (Re-run all jobs)."
           exit 1
+
+      # El acomodo se guarda en el repositorio solo si todo lo anterior salió bien (así el panel y la
+      # página leen el mismo archivo). Este envío no vuelve a lanzar la publicación.
+      - name: Guardar el acomodo de archivos en el repositorio
+        if: env.PUBLICAR == 'true' && steps.acomodo.outputs.acomodo == '1'
+        run: |
+          if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+            echo "El acomodo de archivos quedó guardado en el repositorio." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Acomodo pendiente::No se pudo guardar el acomodo (alguien subió otro cambio al mismo tiempo). Se hará en la siguiente publicación."
+          fi
 
       - name: Preparar la publicación
         if: env.PUBLICAR == 'true'
