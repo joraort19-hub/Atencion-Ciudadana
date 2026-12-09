@@ -4,8 +4,6 @@ Página de orientación sobre los **trámites y servicios del H. Ayuntamiento de
 
 Es una **página fija**: no necesita servidor ni base de datos. Se publica gratis en **GitHub Pages**, el catálogo vive en **un archivo de Excel** de este repositorio y se administra desde la propia página con **usuario y contraseña**.
 
-![Vista ciudadana](docs/imagenes/01-vista-ciudadana.jpg)
-
 ## Qué trae
 
 | Pantalla | Dirección | Para quién |
@@ -22,8 +20,6 @@ Es una **página fija**: no necesita servidor ni base de datos. Se publica grati
 - **Funciona en** PC (Chrome, Edge, Firefox, Safari), Android y **iPhone y iPad con iOS 15 o posterior**.
 - **Se instala como aplicación** desde la propia página: el botón **Instalar la aplicación** de la portada (o *Más › Instalar en este equipo*) la instala con un toque en Chrome, Edge y Android, y en iPhone y iPad muestra los pasos de *Compartir › Agregar a inicio*. Instalada, abre a pantalla completa con el escudo como icono y funciona sin internet.
 - **Inclusiva:** cada ficha y cada respuesta se pueden **escuchar en voz alta** con las voces en español del propio equipo, y la página funciona con los lectores de pantalla (VoiceOver, TalkBack, Narrador, NVDA). La ficha se **descarga en PDF** o se **imprime** desde cualquier equipo; el PDF trae un código para volver a escucharla.
-
-![Los seis temas](docs/imagenes/02-temas.jpg)
 
 ## Ponerla en línea (una sola vez, unos 10 minutos)
 
@@ -46,8 +42,6 @@ Después entre a la administración por el acceso reservado, con su usuario y co
 | Volver a una versión anterior | **Historial › Restaurar** | **Actions › Restaurar una versión del catálogo** |
 
 Cada cambio se publica solo en uno o dos minutos. Antes de publicar, GitHub **revisa el Excel** (y si hay un error dice la hoja y el renglón), **repite 250 preguntas de prueba** y **mide el peso de la página**; si algo está mal, se detiene y **la página anterior sigue en línea**.
-
-![Ventanilla y celular](docs/imagenes/03-ventanilla-y-celular.jpg)
 
 ## Para quien programa
 
