@@ -84,8 +84,10 @@ html[data-tema="gala"] .adm-menu button.activo { background: linear-gradient(180
 .adm-seg-icono .adm-girando { margin: 0; }
 .adm-seg-listo { border-color: #9fd3b4; background: #e9f6ee; color: #1d5a37; }
 .adm-seg-listo .adm-seg-icono { background: #2f9e5f; color: #fff; }
-.adm-seg-fallo, .adm-seg-sin-flujo { border-color: #e3a3ad; background: #fbeaec; color: #6b1424; }
-.adm-seg-fallo .adm-seg-icono, .adm-seg-sin-flujo .adm-seg-icono { background: #b3261e; color: #fff; }
+.adm-seg-fallo, .adm-seg-sin-flujo, .adm-seg-sin-confirmar { border-color: #e3a3ad; background: #fbeaec; color: #6b1424; }
+.adm-seg-fallo .adm-seg-icono, .adm-seg-sin-flujo .adm-seg-icono, .adm-seg-sin-confirmar .adm-seg-icono { background: #b3261e; color: #fff; }
+.adm-seg-nota { display: block; margin-top: 4px; font-size: 0.85rem; opacity: 0.85; }
+.adm-cifras strong.adm-cifra-fecha { font-size: 1.05rem; line-height: 1.35; }
 .adm-editor { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; }
 .adm-buscador { position: sticky; top: calc(var(--alto-barra, 64px) + 16px); }
 .adm-resultados { list-style: none; margin: 8px 0 0; padding: 0; max-height: 62vh; overflow: auto; border: 1px solid var(--linea); border-radius: 12px; }
@@ -110,7 +112,7 @@ html[data-tema="gala"] .adm-menu button.activo { background: linear-gradient(180
 :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-bien { background: #12301f; border-color: #2f6b47; color: #bfe8cf; }
 :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-mal { background: #3a0f18; border-color: #8a3040; color: #f6c9d0; }
 :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-seg-listo { background: #12301f; color: #bfe8cf; }
-:is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-seg-fallo { background: #3a0f18; color: #f6c9d0; }
+:is(html[data-tema="oscuro"], html[data-tema="gala"]) :is(.adm-seg-fallo, .adm-seg-sin-flujo, .adm-seg-sin-confirmar) { background: #3a0f18; border-color: #8a3040; color: #f6c9d0; }
 :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-ok, :is(html[data-tema="oscuro"], html[data-tema="gala"]) .adm-estado-bien { color: #8fd8ab !important; }
 @media (prefers-reduced-motion: reduce) { .adm-girando, .adm-punto.adm-estado-curso { animation: none; } }
 

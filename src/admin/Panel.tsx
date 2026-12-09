@@ -47,8 +47,24 @@ const carpetaDe = (ruta: string) => ruta.split("/").slice(0, -1).join("/");
 /** token «» = sin llave: el panel lee lo público y los cambios se suben a mano con la cuenta de GitHub. */
 interface Sesion { gh: GitHub; token: string; rama: string; enlace: string; usuario: string; acceso: Acceso }
 interface Archivo { ruta: string; bytes: Uint8Array }
-/** Cambios listos que falta subir a GitHub (sin llave). */
-interface Pendiente { archivos: Archivo[]; mensajes: string[]; desde: number }
+/**
+ * Cambios listos que falta subir a GitHub (sin llave). «antes»: la versión que estaba publicada cuando
+ * se preparó el cambio (sin averiguar todavía: undefined; no se pudo leer: null).
+ */
+interface Pendiente { archivos: Archivo[]; mensajes: string[]; desde: number; antes?: string | null }
+
+/**
+ * Cuándo se compiló la versión que está publicada ahora mismo. Se lee de la página (datos/version.json),
+ * no de la API de GitHub, así que no gasta las consultas que GitHub permite sin llave.
+ */
+async function publicadoAhora(): Promise<string | null> {
+  try {
+    const r = await fetch(new URL(`datos/version.json?v=${Date.now()}`, document.baseURI).href, { cache: "no-store" });
+    if (!r.ok) return null;
+    const v = (await r.json()) as { publicado?: unknown };
+    return typeof v.publicado === "string" ? v.publicado : null;
+  } catch { return null; }
+}
 /** «guardado»: quedó en GitHub (con llave). «a-mano»: se entregó para subirlo (sin llave). */
 type Resultado = "guardado" | "a-mano";
 type Publicar = (archivos: Archivo[], mensaje: string) => Promise<Resultado>;
@@ -124,50 +140,105 @@ function Problemas({ revision }: { revision: Revision }) {
  * busca por el «commit» guardado; sin llave, por la hora: la primera publicación que empieza después
  * de que el panel entregó el archivo. Sin llave se pregunta con calma (GitHub da 60 consultas por hora).
  */
-function Seguimiento({ gh, commit, desde, alTerminar }: { gh: GitHub; commit?: string; desde?: number; alTerminar(): void }) {
+/**
+ * Cómo va una publicación. Se sabe por dos lados: lo que dice GitHub de sus publicaciones (avance y,
+ * si falla, en qué paso) y la página publicada, que cambia de versión al terminar. Sin llave, GitHub
+ * atiende unas 60 consultas por hora desde cada red: se le pregunta cada 30 segundos y, si ya no
+ * contesta, basta con vigilar la página (eso no gasta consultas).
+ */
+function Seguimiento({ gh, commit, desde, antes, alTerminar }: { gh: GitHub; commit?: string; desde?: number; antes?: string | null; alTerminar(): void }) {
   const [ejecucion, setEjecucion] = useState<Ejecucion | null>(null);
   const [pasos, setPasos] = useState<Paso[]>([]);
   const [espera, setEspera] = useState(0);
+  const [limitado, setLimitado] = useState(false);
+  const [enLaPagina, setEnLaPagina] = useState(false);
+  const [terminado, setTerminado] = useState(false);
   const pausa = gh.conLlave ? 6000 : 15000;
-  const maximo = gh.conLlave ? 120 : 28;
+  const maximo = gh.conLlave ? 120 : 60;
   useEffect(() => {
     let vivo = true;
     let vueltas = 0;
+    let sinConsultas = false;
+    let hallada = false;
+    let base = antes ?? null;
+    const seguir = () => {
+      if (!vivo) return;
+      if (vueltas < maximo) setTimeout(() => { setEspera((n) => n + 1); void revisarAhora(); }, pausa);
+      else setTerminado(true);
+    };
     const revisarAhora = async () => {
       vueltas += 1;
-      try {
-        const lista = await gh.ejecuciones(8);
-        const e = (commit ? lista.find((x) => x.commit === commit)
-          : lista.filter((x) => Date.parse(x.creada) >= (desde ?? 0) - 120_000).sort((a, b) => Date.parse(a.creada) - Date.parse(b.creada))[0]) ?? null;
+      // 1) La página publicada: si ya cambió de versión, la publicación terminó bien.
+      if (vueltas === 1 && base === null) base = await publicadoAhora();
+      else if (base !== null) {
+        const ahora = await publicadoAhora();
         if (!vivo) return;
-        setEjecucion(e);
-        if (e?.estado === "completed" && e.resultado !== "success") setPasos(await gh.pasos(e.id));
-        if (e?.estado === "completed") return;
-      } catch { /* se vuelve a intentar */ }
-      if (vivo && vueltas < maximo) setTimeout(() => { setEspera((n) => n + 1); void revisarAhora(); }, pausa);
+        if (ahora && ahora !== base) { setEnLaPagina(true); return; }
+      }
+      // 2) GitHub: avance de la publicación y, si se detuvo, en qué paso. Sin llave se pregunta cada
+      //    30 s; cada minuto si GitHub ya no contesta o si a los 3 minutos aún no aparece la publicación.
+      const toca = gh.conLlave || vueltas % (sinConsultas || (!hallada && vueltas > 12) ? 4 : 2) === 1;
+      if (toca) {
+        try {
+          const lista = await gh.ejecuciones(8);
+          sinConsultas = false;
+          const e = (commit ? lista.find((x) => x.commit === commit)
+            : lista.filter((x) => Date.parse(x.creada) >= (desde ?? 0) - 120_000).sort((a, b) => Date.parse(a.creada) - Date.parse(b.creada))[0]) ?? null;
+          if (!vivo) return;
+          if (e) hallada = true;
+          setLimitado(false);
+          setEjecucion(e);
+          if (e?.estado === "completed") {
+            if (e.resultado !== "success") {
+              const p = await gh.pasos(e.id).catch(() => [] as Paso[]);
+              if (vivo) setPasos(p);
+            }
+            return;
+          }
+        } catch (falla) {
+          if (falla instanceof FallaGitHub && (falla.estado === 403 || falla.estado === 429)) {
+            sinConsultas = true;
+            if (vivo) setLimitado(true);
+          }
+        }
+      }
+      seguir();
     };
     void revisarAhora();
     return () => { vivo = false; };
-  }, [gh, commit, desde, pausa, maximo]);
+  }, [gh, commit, desde, antes, pausa, maximo]);
   const fallo = pasos.find((p) => p.resultado === "failure");
   const tarde = espera > (gh.conLlave ? 15 : 12);
-  const estado = !ejecucion ? (tarde ? "sin-flujo" : "esperando") : ejecucion.estado !== "completed" ? (ejecucion.estado === "queued" ? "fila" : "trabajando") : ejecucion.resultado === "success" ? "listo" : "fallo";
+  const listo = enLaPagina || (ejecucion?.estado === "completed" && ejecucion.resultado === "success");
+  const estado = listo ? "listo"
+    : ejecucion?.estado === "completed" ? "fallo"
+    : terminado ? (ejecucion || limitado ? "sin-confirmar" : "sin-flujo")
+    : ejecucion ? (ejecucion.estado === "queued" ? "fila" : "trabajando")
+    : limitado ? "vigilando"
+    : tarde ? "sin-flujo" : "esperando";
+  const publicaciones = <a href={gh.enlaceFlujo()} target="_blank" rel="noopener noreferrer">las publicaciones de GitHub</a>;
   const textos: Record<string, ReactNode> = {
     esperando: commit ? "Guardado en GitHub. Esperando a que empiece la publicación…" : "Esperando a que GitHub reciba el archivo y empiece la publicación…",
     "sin-flujo": commit
       ? <>Guardado en GitHub, pero la publicación no ha empezado. Revise que en <em>Settings → Pages</em> esté elegido «GitHub Actions» y que las acciones estén permitidas.</>
-      : <>Todavía no veo la publicación. ¿Ya presionó <strong>Commit changes</strong> en GitHub? Puede revisarla en <a href={gh.enlaceFlujo()} target="_blank" rel="noopener noreferrer">las publicaciones de GitHub</a>.</>,
+      : <>Todavía no veo la publicación. ¿Ya presionó <strong>Commit changes</strong> en GitHub? Puede revisarla en {publicaciones}.</>,
+    vigilando: "GitHub ya no da más consultas sin llave desde esta red por ahora (unas 60 por hora), así que no veo el avance. Sigo vigilando la página publicada: le aviso en cuanto tenga los cambios.",
     fila: "En fila para publicarse…",
     trabajando: "Revisando el catálogo y compilando la página… (1 a 2 minutos)",
     listo: "¡Publicado! La página ya tiene los cambios (si no los ve, recárguela en un minuto).",
     fallo: <>La publicación se detuvo{fallo ? <> en el paso «{fallo.nombre}»</> : null}. Nada cambió en la página publicada.</>,
+    "sin-confirmar": <>No pude confirmar desde aquí que la publicación terminara. Revísela en {publicaciones} o abra la página en unos minutos.</>,
   };
+  const alerta = estado === "fallo" || estado === "sin-flujo" || estado === "sin-confirmar";
   return (
     <div className={"adm-seguimiento adm-seg-" + estado} role="status" aria-live="polite">
-      <span className="adm-seg-icono" aria-hidden="true">{estado === "listo" ? "✓" : estado === "fallo" || estado === "sin-flujo" ? "!" : <i className="adm-girando" />}</span>
-      <p>{textos[estado]}</p>
+      <span className="adm-seg-icono" aria-hidden="true">{estado === "listo" ? "✓" : alerta ? "!" : <i className="adm-girando" />}</span>
+      <p>
+        {textos[estado]}
+        {limitado && (estado === "fila" || estado === "trabajando") ? <small className="adm-seg-nota">GitHub ya no da más consultas sin llave por ahora; sigo vigilando la página publicada.</small> : null}
+      </p>
       {ejecucion ? <a href={ejecucion.enlace} target="_blank" rel="noopener noreferrer">Ver en GitHub</a> : null}
-      {estado === "listo" || estado === "fallo" || estado === "sin-flujo" ? <button type="button" className="enlace-boton" onClick={alTerminar}>Cerrar</button> : null}
+      {estado === "listo" || alerta || estado === "vigilando" ? <button type="button" className="enlace-boton" onClick={alTerminar}>Cerrar</button> : null}
     </div>
   );
 }
@@ -339,9 +410,11 @@ function Resumen({ sesion, alSeguir }: { sesion: Sesion; alSeguir(commit: string
   const { version, salud } = useDatos();
   const [lista, setLista] = useState<Ejecucion[] | null>(null);
   const [falla, setFalla] = useState("");
+  const [cargando, setCargando] = useState(true);
   const [ocupado, setOcupado] = useState(false);
   const cargar = useCallback(async () => {
-    try { setLista(await sesion.gh.ejecuciones(6)); setFalla(""); } catch (x) { setFalla(mensajeDe(x)); }
+    setCargando(true);
+    try { setLista(await sesion.gh.ejecuciones(6)); setFalla(""); } catch (x) { setFalla(mensajeDe(x)); } finally { setCargando(false); }
   }, [sesion]);
   useEffect(() => { void cargar(); }, [cargar]);
   const publicar = async () => {
@@ -359,7 +432,9 @@ function Resumen({ sesion, alSeguir }: { sesion: Sesion; alSeguir(commit: string
         <div><span>Trámites publicados</span><strong>{version?.tramites ?? salud?.tramites ?? "—"}</strong></div>
         <div><span>Catálogo del</span><strong>{version ? new Date(version.fecha_catalogo).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" }) : "—"}</strong></div>
         <div><span>Precisión del asistente</span><strong>{version?.frases_control ? Math.round((100 * version.frases_control.aciertos) / Math.max(1, version.frases_control.total)) + " %" : "—"}</strong></div>
-        <div><span>Última publicación</span><strong className={ultima ? "adm-estado-" + (ultima.estado !== "completed" ? "curso" : ultima.resultado === "success" ? "bien" : "mal") : ""}>{ultima ? etiqueta(ultima) : "—"}</strong></div>
+        <div><span>Última publicación</span>{ultima
+          ? <strong className={"adm-estado-" + (ultima.estado !== "completed" ? "curso" : ultima.resultado === "success" ? "bien" : "mal")}>{etiqueta(ultima)}</strong>
+          : <strong className={version?.publicado ? "adm-cifra-fecha" : ""}>{version?.publicado ? fechaLarga(version.publicado) : "—"}</strong>}</div>
       </div>
       <div className="adm-acciones">
         <a className="boton" href={new URL("./", document.baseURI).href} target="_blank" rel="noopener noreferrer"><Icono nombre="pantalla" tam={18} />Abrir la página</a>
@@ -371,7 +446,10 @@ function Resumen({ sesion, alSeguir }: { sesion: Sesion; alSeguir(commit: string
       {!sesion.gh.conLlave ? <p className="adm-nota">Sin llave, «Publicar de nuevo» abre GitHub: ahí presione <strong>Run workflow</strong> y luego el botón verde <strong>Run workflow</strong>.</p> : null}
       {falla ? <Aviso tipo="mal">{falla}</Aviso> : null}
       <h3>Publicaciones recientes</h3>
-      {!lista ? <p className="adm-nota"><i className="adm-girando" /> Consultando GitHub…</p> : !lista.length ? <p className="adm-nota">Todavía no hay publicaciones.</p> : (
+      {!lista ? (cargando
+        ? <p className="adm-nota"><i className="adm-girando" /> Consultando GitHub…</p>
+        : <p className="adm-nota">No se pudieron consultar en este momento. <button type="button" className="enlace-boton" onClick={() => void cargar()}>Reintentar</button></p>)
+        : !lista.length ? <p className="adm-nota">Todavía no hay publicaciones.</p> : (
         <ul className="adm-lista">
           {lista.map((e) => (
             <li key={e.id}>
@@ -809,11 +887,18 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
   const [pestana, setPestana] = useState<Pestana>("resumen");
   const [libro, setLibro] = useState<LibroCargado | null>(null);
   const [fallaLibro, setFallaLibro] = useState("");
-  const [siguiendo, setSiguiendo] = useState<{ commit?: string; desde?: number; clave: number } | null>(null);
+  const [siguiendo, setSiguiendo] = useState<{ commit?: string; desde?: number; antes?: string | null; clave: number } | null>(null);
   const [pendiente, setPendiente] = useState<Pendiente | null>(inicial);
   const [avisoVisible, setAvisoVisible] = useState(aviso);
   const [vuelta, setVuelta] = useState(0);
   useEffect(() => { alPendiente(Boolean(pendiente)); }, [pendiente, alPendiente]);
+  // Se anota qué versión estaba publicada al preparar el cambio: cuando la página cambie de versión, ya salió.
+  useEffect(() => {
+    if (!pendiente || pendiente.antes !== undefined) return;
+    let vivo = true;
+    void publicadoAhora().then((v) => { if (vivo) setPendiente((p) => (p && p.antes === undefined ? { ...p, antes: v } : p)); });
+    return () => { vivo = false; };
+  }, [pendiente]);
   const recargar = useCallback(async () => {
     try {
       setFallaLibro("");
@@ -840,12 +925,13 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
       archivos: [...(p?.archivos ?? []).filter((a) => !archivos.some((b) => b.ruta === a.ruta)), ...archivos],
       mensajes: [...(p?.mensajes ?? []), mensaje.replace(/^Panel: /, "").replace(/^./, (l) => l.toUpperCase())],
       desde: Date.now(),
+      antes: p?.antes,
     }));
     setSiguiendo(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
     return "a-mano";
   }, [sesion]);
-  const subido = () => { if (!pendiente) return; setSiguiendo({ desde: pendiente.desde, clave: Date.now() }); setPendiente(null); };
+  const subido = () => { if (!pendiente) return; setSiguiendo({ desde: pendiente.desde, antes: pendiente.antes, clave: Date.now() }); setPendiente(null); };
   const descartar = () => {
     setPendiente(null);
     setLibro(null); // vuelve a leer el Excel tal como está en GitHub
@@ -861,7 +947,7 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
       <div className="adm-contenido">
         {avisoVisible ? <Aviso tipo="info">{avisoVisible} <button type="button" className="enlace-boton" onClick={() => setAvisoVisible("")}>Entendido</button></Aviso> : null}
         {pendiente ? <SubirAGitHub gh={sesion.gh} rama={sesion.rama} pendiente={pendiente} alSubido={subido} alDescartar={descartar} /> : null}
-        {siguiendo ? <Seguimiento key={siguiendo.clave} gh={sesion.gh} commit={siguiendo.commit} desde={siguiendo.desde} alTerminar={() => setSiguiendo(null)} /> : null}
+        {siguiendo ? <Seguimiento key={siguiendo.clave} gh={sesion.gh} commit={siguiendo.commit} desde={siguiendo.desde} antes={siguiendo.antes} alTerminar={() => setSiguiendo(null)} /> : null}
         {fallaLibro && necesitaLibro ? <Aviso tipo="mal">{fallaLibro} <button type="button" className="enlace-boton" onClick={() => void recargar()}>Reintentar</button></Aviso> : null}
         <div key={vuelta}>
           {pestana === "resumen" ? <Resumen sesion={sesion} alSeguir={(commit) => setSiguiendo({ commit, clave: Date.now() })} /> : null}
