@@ -6,16 +6,17 @@
  * QR para la persona (28), dictado (29) y reporte de dato incorrecto (39).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Ficha, Hoja } from "../componentes/Ficha";
+import { Ficha, Hoja, Pictograma } from "../componentes/Ficha";
 import { Icono } from "../componentes/Iconos";
 import { Cargando, Encabezado, Novedad, PieInstitucional, useEntradaInstalar, type EnlaceMenu } from "../componentes/Marco";
-import { AvisoDeEmergencia, Compartir, Dialogo, Explorador, Microfono, Opciones, OpcionesConIcono, PasosDeGuia, TurnoDeAtencion, useReporte, type Turno } from "../componentes/Piezas";
+import { AvisoDeEmergencia, BotonLetraGrande, Compartir, Dialogo, Explorador, Microfono, Opciones, OpcionesConIcono, PasosDeGuia, TurnoDeAtencion, useReporte, type Turno } from "../componentes/Piezas";
 import type { AreaRespuesta, Guia, Opcion, Respuesta, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
-import { marcarDesdeVentanilla, olvidarVentanilla, useFavoritos, useHistorial } from "../servicios/local";
+import { marcarDesdeVentanilla, olvidarVentanilla, useFavoritos, useHistorial, useLetraGrande } from "../servicios/local";
 import { crearPdfDeFicha, motor } from "../servicios/motor";
 import { conTrato, elegir, llenar, momentoDelDia } from "../servicios/trato";
 import { entregarArchivo } from "../utiles/formato";
+import { pictogramasDe } from "../../motor/requisitos.js";
 import { HOJAS, enlaceSeguro, partirNombre, requisitosNumerados, useHojas } from "../utiles/texto";
 
 type Panel =
@@ -25,6 +26,9 @@ type Panel =
   | { tipo: "area"; area: AreaRespuesta }
   | { tipo: "aviso"; aviso: NonNullable<Respuesta["aviso"]>; opciones: Opcion[] };
 const CODIGO = /^\d{1,4}[-\s]?[A-Za-z0-9]{2,4}(?:[-\s]?[A-Za-z0-9]{1,8})?[-\s]?[A-Za-z0-9]{2}$/;
+/** Código de «Mi carpeta» que la persona trae en su PDF o en su celular: C-158-11-86. */
+const CARPETA = /^c[-\s]?(\d{1,4}(?:[-\s]\d{1,4}){0,5})$/i;
+const RESPUESTA_VACIA: Respuesta = { tipo: "opciones", texto: "", aviso: null, guia: null, tramite: null, opciones: [], relacionados: [], sugerencias: [], consulta_id: null, contexto_tramite_id: null, aspectos: [], area: null };
 const ATAJOS: [string, string][] = [
   ["/  o  Ctrl + K", "Ir al buscador"], ["Esc", "Nueva atención (limpia todo)"], ["Alt + I", "Imprimir la ficha"],
   ["Alt + F", "Media hoja con lo que le falta"], ["Alt + D", "Descargar la ficha en PDF"], ["Alt + E", "Marcar o quitar de favoritos"],
@@ -56,6 +60,9 @@ export function Ventanilla() {
   const [panel, setPanel] = useState<Panel>({ tipo: "vacio" });
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
   const [contexto, setContexto] = useState<number | null>(null);
+  // Cuando se abre un trámite que era requisito de otro, se guarda de dónde se venía (con sus casillas).
+  const [regreso, setRegreso] = useState<{ tramite: Tramite; marcados: number[] } | null>(null);
+  const [grande, setGrande] = useLetraGrande();
   const [hoja, setHoja] = useState(false);
   const [aviso, setAviso] = useState("");
   const [ayuda, setAyuda] = useState(false);
@@ -75,7 +82,8 @@ export function Ventanilla() {
   const listas = useHojas(HOJAS.ventanilla, "pagina-ventanilla", "Ventanilla — Atención Ciudadana");
 
   // ---------------------------------------------------------------- ficha
-  const mostrarTramite = useCallback((t: Tramite, yaMarcados?: number[]) => {
+  const mostrarTramite = useCallback((t: Tramite, yaMarcados?: number[], desde?: { tramite: Tramite; marcados: number[] }) => {
+    setRegreso(desde ?? null);
     setPanel({ tipo: "tramite", tramite: t });
     setMarcados(new Set(yaMarcados ?? []));
     setContexto(t.id);
@@ -94,8 +102,19 @@ export function Ventanilla() {
   }, [mostrarTramite, agregarTurno]);
   const abrirGuia = useCallback(async (id: number) => {
     const g = await motor.guia(id);
-    if (g) { setPanel({ tipo: "guia", guia: g }); setContexto(null); }
+    if (g) { setPanel({ tipo: "guia", guia: g }); setContexto(null); setRegreso(null); }
   }, []);
+  /** Un número de trámite que ya no se publica: se avisa y, si hay uno que lo reemplaza, se abre. */
+  const avisarBaja = useCallback(async (numero: number, pregunta: string): Promise<boolean> => {
+    const baja = await motor.baja(numero);
+    if (!baja) return false;
+    const nuevo = baja.sustituto != null ? await motor.tramitePorNumero(baja.sustituto) : null;
+    const texto = `El trámite ${baja.numero}${baja.nombre ? " («" + baja.nombre + "»)" : ""} ya no se ofrece con ese número.${baja.motivo ? " " + baja.motivo : ""}`
+      + (nuevo ? ` Ahora es el trámite ${nuevo.numero}: se abrió su ficha.` : " Busca el trámite vigente por su nombre.");
+    agregarTurno(pregunta, { ...RESPUESTA_VACIA, texto, opciones: nuevo ? [{ id: nuevo.id, numero: nuevo.numero, nombre: partirNombre(nuevo.nombre).titulo, area: nuevo.area }] : [] });
+    if (nuevo) mostrarTramite(nuevo);
+    return true;
+  }, [agregarTurno, mostrarTramite]);
   // Si el catálogo se actualizó mientras la ficha estaba abierta, se vuelve a leer.
   useEffect(() => {
     if (!tramite || revision < 2) return;
@@ -108,6 +127,20 @@ export function Ventanilla() {
     if (!limpio) return;
     setTexto("");
     setSugerencias(null);
+    // El código de «Mi carpeta» (C-158-11-86): la lista de trámites que la persona juntó.
+    const carpeta = CARPETA.exec(limpio);
+    if (carpeta) {
+      const numeros = [...new Set(carpeta[1]!.split(/[-\s]/).map(Number))];
+      const lista = await Promise.all(numeros.map((n) => motor.tramitePorNumero(n)));
+      const vigentes = lista.filter((x): x is Tramite => Boolean(x));
+      const idos = numeros.filter((_, i) => !lista[i]);
+      const texto = (vigentes.length ? `Carpeta de la persona: ${vigentes.length === 1 ? "1 trámite" : vigentes.length + " trámites"}. Elige uno para abrir su ficha.` : "Ninguno de los trámites de esa carpeta está en el catálogo.")
+        + (idos.length && vigentes.length ? ` Ya no se ${idos.length === 1 ? "ofrece el" : "ofrecen los"} ${idos.join(", ")}: escribe el número para ver qué ${idos.length === 1 ? "lo" : "los"} sustituyó.` : "");
+      agregarTurno(limpio.toUpperCase(), { ...RESPUESTA_VACIA, texto, opciones: vigentes.map((x) => ({ id: x.id, numero: x.numero, nombre: partirNombre(x.nombre).titulo, area: x.area })) });
+      if (vigentes.length === 1) mostrarTramite(vigentes[0]!);
+      campo.current?.focus();
+      return;
+    }
     // Un código de pre-chequeo (86-K4M9-X) abre el trámite con lo que la persona ya marcó en su celular.
     if (CODIGO.test(limpio) && /[A-Za-z]/.test(limpio)) {
       const p = await motor.leerCodigo(limpio);
@@ -118,22 +151,26 @@ export function Ventanilla() {
         campo.current?.focus();
         return;
       }
+      // El código es de un trámite que ya se dio de baja.
+      const delCodigo = Number(/^\d{1,4}/.exec(limpio)?.[0]);
+      if (!p && delCodigo && await avisarBaja(delCodigo, limpio)) { campo.current?.focus(); return; }
     }
+    if (/^\d{1,4}$/.test(limpio) && await avisarBaja(Number(limpio), limpio)) { campo.current?.focus(); return; }
     try {
       const crudo = await motor.preguntar(limpio, contexto, "ventanilla");
       const r = { ...conTrato(crudo, limpio, textos, "ventanilla", salud?.tramites ?? 0), quiso_decir: crudo.quiso_decir };
       agregarTurno(rotulo ?? limpio, r);
       if (r.aviso && r.tipo === "aviso") { setPanel({ tipo: "aviso", aviso: r.aviso, opciones: r.opciones }); setContexto(null); }
       else if (r.tipo === "tramite" && r.tramite) { if (tramite?.id !== r.tramite.id) mostrarTramite(r.tramite); }
-      else if (r.tipo === "guia" && r.guia) { setPanel({ tipo: "guia", guia: r.guia }); setContexto(null); }
-      else if (r.tipo === "area" && r.area) { setPanel({ tipo: "area", area: r.area }); setContexto(null); }
+      else if (r.tipo === "guia" && r.guia) { setPanel({ tipo: "guia", guia: r.guia }); setContexto(null); setRegreso(null); }
+      else if (r.tipo === "area" && r.area) { setPanel({ tipo: "area", area: r.area }); setContexto(null); setRegreso(null); }
       if (r.contexto_tramite_id == null && r.tipo !== "tramite") setContexto(null);
     } catch (falla) { agregarTurno(rotulo ?? limpio, null, falla instanceof Error ? falla.message : "Ocurrió un error."); }
     campo.current?.focus();
-  }, [contexto, tramite?.id, agregarTurno, mostrarTramite, textos, salud]);
+  }, [contexto, tramite?.id, agregarTurno, mostrarTramite, avisarBaja, textos, salud]);
 
   const nuevaAtencion = useCallback(() => {
-    setTurnos([]); setSugerencias(null); setVerInicio(true); setTexto(""); setPanel({ tipo: "vacio" }); setMarcados(new Set()); setContexto(null); setAviso("");
+    setTurnos([]); setSugerencias(null); setVerInicio(true); setTexto(""); setPanel({ tipo: "vacio" }); setMarcados(new Set()); setContexto(null); setAviso(""); setRegreso(null);
     if (cuerpo.current) cuerpo.current.scrollTop = 0;
     campo.current?.focus();
   }, []);
@@ -153,18 +190,19 @@ export function Ventanilla() {
   }, [texto]);
 
   // ---------------------------------------------------------------- acciones de la ficha
-  const requisitos = useMemo(() => (tramite ? requisitosNumerados(tramite.requisitos).map((linea, i) => ({ texto: linea, trae: marcados.has(i) })) : []), [tramite, marcados]);
+  const requisitos = useMemo(() => (tramite ? requisitosNumerados(tramite.requisitos).map((linea, i) => ({ texto: linea, trae: marcados.has(i), posicion: i })) : []), [tramite, marcados]);
+  const pictos = useMemo(() => (tramite ? (pictogramasDe(tramite) as string[]) : []), [tramite]);
   const alternar = (posicion: number) => setMarcados((antes) => { const s = new Set(antes); if (s.has(posicion)) s.delete(posicion); else s.add(posicion); return s; });
   const bajarPDF = useCallback(async () => {
     if (!tramite) return;
     setAviso("Preparando el PDF…");
     try {
       // El generador del PDF se descarga solo cuando se usa (propuesta 15).
-      const pdf = await crearPdfDeFicha(tramite, requisitos, { nombre: equipo.nombre, modulo: equipo.modulo }, { institucion: salud?.institucion ?? "" });
+      const pdf = await crearPdfDeFicha(tramite, requisitos, { nombre: equipo.nombre, modulo: equipo.modulo }, { institucion: salud?.institucion ?? "", grande });
       const como = await entregarArchivo(pdf.archivo, pdf.nombre, partirNombre(tramite.nombre).titulo);
       setAviso(como === "cancelado" ? "PDF listo (no se compartió). Folio " + pdf.folio + "." : "PDF listo. Folio " + pdf.folio + ".");
     } catch (falla) { setAviso(falla instanceof Error ? falla.message : "No se pudo preparar el PDF."); }
-  }, [tramite, requisitos, equipo, salud]);
+  }, [tramite, requisitos, equipo, salud, grande]);
   const terminarHoja = useCallback(() => setHoja(false), []);
   const alternarFavorito = useCallback(() => {
     if (tramite) favoritos.alternar({ id: tramite.id, numero: tramite.numero, nombre: partirNombre(tramite.nombre).titulo, area: tramite.area });
@@ -304,7 +342,7 @@ export function Ventanilla() {
           </section>
 
           <div className="ficha-marco" id="ficha-marco">
-            <button className="volver" type="button" onClick={() => { setPanel({ tipo: "vacio" }); setContexto(null); }}>
+            <button className="volver" type="button" onClick={() => { setPanel({ tipo: "vacio" }); setContexto(null); setRegreso(null); }}>
               <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 12H5.5M11.5 5.5 5 12l6.5 6.5" /></svg><span>Volver a la búsqueda</span>
             </button>
             <div id="ficha-lugar">
@@ -322,7 +360,9 @@ export function Ventanilla() {
                   </ul>
                 </div>
               ) : panel.tipo === "tramite" ? (
-                <Ficha tramite={panel.tramite} salud={salud} marcados={marcados} alMarcar={alternar} marca={
+                <Ficha tramite={panel.tramite} salud={salud} marcados={marcados} alMarcar={alternar}
+                  alAbrirTramite={(otro) => mostrarTramite(otro, undefined, { tramite: panel.tramite, marcados: [...marcados] })}
+                  volver={regreso ? { nombre: partirNombre(regreso.tramite.nombre).titulo, accion: () => mostrarTramite(regreso.tramite, regreso.marcados) } : undefined} marca={
                   <button className={"boton boton-claro boton-estrella" + (esFavorito ? " activo" : "")} type="button" aria-pressed={esFavorito} title={(esFavorito ? "Quitar de" : "Agregar a") + " favoritos de este equipo (Alt + E)"} onClick={alternarFavorito}>
                     <Icono nombre="estrella" tam={20} /><span className="solo-lectores">{esFavorito ? "Quitar de favoritos" : "Agregar a favoritos"}</span></button>
                 } acciones={
@@ -330,6 +370,7 @@ export function Ventanilla() {
                     <button className="boton" type="button" onClick={() => window.print()} title="Alt + I"><Icono nombre="imprimir" tam={18} />Imprimir ficha</button>
                     {requisitos.length ? <button className="boton boton-claro" type="button" title="Media hoja con lo que la persona todavía debe traer (Alt + F)" onClick={() => setHoja(true)}><Icono nombre="lista" tam={18} />Lo que le falta</button> : null}
                     <button className="boton boton-claro" type="button" title="PDF de esta ficha con los requisitos como estén marcados (Alt + D)" onClick={() => void bajarPDF()}><Icono nombre="pdf" tam={18} />Descargar PDF</button>
+                    <BotonLetraGrande grande={grande} alCambiar={setGrande} />
                     <button className="boton boton-claro" type="button" title="Código QR para que la persona se lleve la ficha en su celular (Alt + Q)" onClick={() => setCompartir(panel.tramite)}><Icono nombre="compartir" tam={18} />QR para la persona</button>
                     {reportar ? <a className="boton boton-claro" href={reportar} title="Abre un correo ya redactado para el responsable del catálogo"><Icono nombre="correo" tam={18} />Reportar un dato</a> : null}
                     <span className="aviso-copiado" role="status">{aviso}</span>
@@ -403,7 +444,7 @@ export function Ventanilla() {
           {!faltan.length ? <p className="hoja-listo">Ya trae todos los requisitos de la lista ({requisitos.length}).</p> : (
             <>
               <h2>Le falta traer <span>{faltan.length} de {requisitos.length}</span></h2>
-              <ul className="hoja-faltan">{faltan.map((r) => <li key={r.texto}>{r.texto.replace(/^\d+\.\s*/, "")}</li>)}</ul>
+              <ul className="hoja-faltan con-pictos">{faltan.map((r) => <li key={r.texto}><span className="hoja-picto"><Pictograma tipo={pictos[r.posicion] ?? "documento"} tam={22} /></span><span>{r.texto.replace(/^\d+\.\s*/, "")}</span></li>)}</ul>
               {faltan.length < requisitos.length ? <p className="hoja-trae"><strong>Ya trae:</strong> {requisitos.filter((r) => r.trae).map((r) => r.texto.replace(/^\d+\.\s*/, "")).join("; ")}</p> : null}
             </>
           )}

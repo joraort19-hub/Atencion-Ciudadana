@@ -126,3 +126,33 @@ html[data-tema="gala"] .adm-menu button.activo { background: linear-gradient(180
 .adm-subir-pasos .adm-acciones { margin: 2px 0 4px; }
 .adm-llave { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--linea); }
 .adm-llave > p { margin: 8px 0; }
+
+/* ---- pulir el catálogo, formatos y buscar y reemplazar */
+.adm-pulir { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--linea); }
+.adm-pulir h4, .adm-grupo-cambios h4 { margin: 0 0 6px; font-size: 1rem; }
+.adm-grupo-cambios h4 small { font-weight: 400; color: var(--tinta-suave); }
+.adm-sugerencias { margin: 14px 0; }
+.adm-opciones { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+.adm-opciones > li > label { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--linea); border-radius: 10px; background: var(--papel); cursor: pointer; }
+.adm-opciones > li > label:hover { border-color: var(--guinda); }
+.adm-opciones input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--guinda); }
+.adm-opciones span { min-width: 0; overflow-wrap: anywhere; }
+.adm-opciones small { display: block; color: var(--tinta-suave); font-size: 0.86rem; }
+.adm-cambios { max-height: min(62vh, 640px); overflow: auto; padding-right: 4px; }
+.adm-cambio { display: grid; gap: 4px; margin-top: 6px; font-size: 0.93rem; line-height: 1.5; }
+.adm-cambio-tramo { display: block; padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--dorado) 10%, transparent); }
+.adm-cambio del { color: var(--tinta-suave); text-decoration: line-through; text-decoration-thickness: 2px; background: color-mix(in srgb, var(--guinda) 14%, transparent); padding: 0 2px; border-radius: 3px; }
+.adm-cambio ins { text-decoration: none; font-weight: 700; background: color-mix(in srgb, #2f7d4f 22%, transparent); border-bottom: 2px solid #2f7d4f; padding: 0 2px; border-radius: 3px 3px 0 0; margin-left: 3px; }
+.adm-fuente { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-left: 4px solid var(--dorado); background: color-mix(in srgb, var(--dorado) 14%, transparent); border-radius: 0 8px 8px 0; color: var(--tinta); }
+.adm-fuente svg { flex: none; margin-top: 3px; }
+.adm-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.adm-casillas { display: grid; gap: 8px; }
+.adm-forma .adm-casillas label { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 400; }
+.adm-casillas input { width: 20px; height: 20px; accent-color: var(--guinda); }
+.adm-casillas small { color: var(--tinta-suave); }
+.adm-vista-previa { margin-top: 20px; }
+.adm-grupo-cambios { margin: 16px 0; }
+.adm-adjuntar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px; }
+.adm-adjuntar .boton { cursor: pointer; }
+.adm-adjuntar em { font-style: normal; font-size: 0.88rem; color: #2f7d4f; font-weight: 700; }
+@media (max-width: 700px) { .adm-dos { grid-template-columns: 1fr; } }

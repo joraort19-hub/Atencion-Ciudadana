@@ -1,8 +1,16 @@
 node_modules/
 dist/
 public/datos/
+public/formatos/
 *.log
 .DS_Store
 Thumbs.db
 ~$*.xlsx
 .~lock.*
+
+# Documentación de uso y notas de trabajo: se entregan aparte, no se publican
+README*
+LEEME*
+docs/
+notas/
+*.md

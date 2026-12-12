@@ -5,29 +5,88 @@
  * (28), dictado por voz (29), reporte de dato incorrecto (39), estado vacío amable (9) y el rostro del
  * asistente (el escudo vivo), con la hora y las palomitas de cada mensaje.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Guia, Opcion, Respuesta, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
+import { useCarpeta, useLetraGrande } from "../servicios/local";
 import {
-  continuarVoz, detenerVoz, guardarAjustesVoz, hayVoz, leerAjustesVoz, leerEnVoz, nombreAmable, pausarVoz, suscribirVoz, verEstadoVoz, vocesEnEspanol,
-  type AjustesVoz, type EstadoVoz,
+  continuarVoz, detenerVoz, guardarAjustesVoz, hayVoz, leerAjustesVoz, leerEnVoz, leerGuion, nombreAmable, pausarVoz, suscribirVoz, verEstadoVoz, vocesEnEspanol,
+  type AjustesVoz, type EstadoVoz, type Segmento,
 } from "../servicios/trato";
 import { crearPdfDeFicha, motor, type FiltroExplorar, type TramiteExplorado } from "../servicios/motor";
 import { enlaceDeTramite, entregarArchivo } from "../utiles/formato";
 import { TextoRico, nombreEnLinea, partirNombre, requisitosNumerados } from "../utiles/texto";
 import { Icono, categoriaDe } from "./Iconos";
 
+// ------------------------------------------------------------------------------------- piezas que se descargan al usarse
+const piezasListas = new Map<unknown, unknown>();
+/**
+ * Una parte de la pantalla que se descarga cuando se usa (la ficha completa, la carpeta). Si la descarga
+ * falla (conexión que se corta, página recién actualizada), lo intenta dos veces más por su cuenta y, si
+ * aun así no llega, lo dice ahí mismo con un botón para reintentar: el resto de la página sigue funcionando.
+ */
+export function Diferida<P extends object>({ pieza, datos, espera }: { pieza: () => Promise<ComponentType<P>>; datos: P; espera?: ReactNode }) {
+  const [lista, setLista] = useState<ComponentType<P> | null>(() => (piezasListas.get(pieza) as ComponentType<P> | undefined) ?? null);
+  const [falla, setFalla] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
+  useEffect(() => {
+    if (lista) return;
+    let vivo = true;
+    let reloj = 0;
+    // Safari no vuelve a pedir por la red una pieza que falló: antes de reintentar se le vuelve a pedir
+    // «a mano» (las piezas pendientes quedan anotadas en la página), y con eso el reintento ya la encuentra.
+    const calentar = () => Promise.all([...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')].slice(-12)
+      .map((e) => fetch(e.href, { cache: "reload" }).catch(() => null))).catch(() => null);
+    const probar = (quedan: number) => {
+      pieza().then(
+        (c) => { piezasListas.set(pieza, c); try { sessionStorage.removeItem("ac-recarga-pieza"); } catch { /* sin almacenamiento */ } if (vivo) setLista(() => c); },
+        () => {
+          if (!vivo) return;
+          if (quedan > 0) { reloj = window.setTimeout(() => { void calentar().then(() => { if (vivo) probar(quedan - 1); }); }, 700); return; }
+          // Safari recuerda una descarga fallida y ya no la repite: si la persona pidió reintentar y hay
+          // conexión, se recarga la página (la conversación se conserva y la ficha vuelve a su lugar).
+          if (vuelta > 0 && navigator.onLine !== false) {
+            let yaRecargo = true;
+            try { yaRecargo = sessionStorage.getItem("ac-recarga-pieza") === "1"; if (!yaRecargo) sessionStorage.setItem("ac-recarga-pieza", "1"); } catch { /* sin almacenamiento: no se recarga */ }
+            if (!yaRecargo) { window.location.reload(); return; }
+          }
+          setFalla(true);
+        },
+      );
+    };
+    setFalla(false);
+    probar(2);
+    return () => { vivo = false; window.clearTimeout(reloj); };
+  }, [vuelta]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (lista) { const Pieza = lista; return <Pieza {...datos} />; }
+  if (falla) {
+    return (
+      <p className="cargando-parte pieza-falla" role="alert">
+        No se pudo abrir esta parte. Revise su conexión.{" "}
+        <button type="button" className="enlace-boton" onClick={() => setVuelta((n) => n + 1)}>Intentar de nuevo</button>
+      </p>
+    );
+  }
+  return <>{espera ?? null}</>;
+}
+
 // ------------------------------------------------------------------------------------- diálogo
 export function Dialogo({ abierto, alCerrar, titulo, clase, children }: { abierto: boolean; alCerrar(): void; titulo: string; clase?: string; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const abiertoEn = useRef(0);
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (abierto && !d.open) { try { d.showModal(); } catch { d.setAttribute("open", ""); } }
+    if (abierto && !d.open) { abiertoEn.current = performance.now(); try { d.showModal(); } catch { d.setAttribute("open", ""); } }
     if (!abierto && d.open) d.close();
   }, [abierto]);
+  // Tocar fuera del cuadro lo cierra, salvo en el primer instante: en pantallas táctiles, el mismo toque
+  // que abrió el cuadro a veces llega otra vez una fracción de segundo después y lo cerraría solo.
+  const fuera = (e: { target: EventTarget }) => { if (e.target === ref.current && performance.now() - abiertoEn.current > 400) alCerrar(); };
   return (
-    <dialog ref={ref} className={"dialogo " + (clase ?? "")} aria-label={titulo} onClose={alCerrar} onClick={(e) => { if (e.target === ref.current) alCerrar(); }}>
+    <dialog ref={ref} className={"dialogo " + (clase ?? "")} aria-label={titulo} onClose={alCerrar} onClick={fuera}
+      // La tecla Esc cierra siempre, también en los navegadores que no la atienden solos en un diálogo.
+      onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); alCerrar(); } }}>
       <header className="dialogo-cabeza"><h2>{titulo}</h2><button type="button" className="dialogo-cerrar" onClick={alCerrar} aria-label="Cerrar"><Icono nombre="cerrar" tam={20} /></button></header>
       <div className="franja" />
       <div className="dialogo-cuerpo">{abierto ? children : null}</div>
@@ -121,7 +180,7 @@ export function Explorador({ alElegir, actual }: { alElegir(id: number): void; a
 export { enlaceDeTramite } from "../utiles/formato";
 
 export function Compartir({ tramite, alCerrar }: { tramite: Tramite; alCerrar(): void }) {
-  const enlace = enlaceDeTramite(tramite.numero);
+  const enlace = enlaceDeTramite(tramite.numero, false, tramite.huella ?? "");
   const [copiado, setCopiado] = useState("");
   const nombre = String(tramite.nombre_ciudadano ?? "").trim() || partirNombre(tramite.nombre).titulo;
   const copiar = async () => {
@@ -313,7 +372,10 @@ function useEstadoVoz(): EstadoVoz {
  * «Escuchar»: lee en voz alta con la voz del equipo. Mientras lee, el mismo lugar ofrece pausar,
  * continuar y detener. Si el navegador no trae voces, no aparece.
  */
-export function BotonEscuchar({ texto, etiqueta = "Escuchar", compacto, destacado, id: idFijo }: { texto: () => string; etiqueta?: string; compacto?: boolean; destacado?: boolean; id?: string }) {
+export function BotonEscuchar({ texto, guion, etiqueta = "Escuchar", compacto, destacado, id: idFijo }: {
+  /** Texto corrido, o un guion por partes: con guion, lo que suena se resalta en la ficha o respuesta donde está el botón. */
+  texto?: () => string; guion?: () => Segmento[] | null; etiqueta?: string; compacto?: boolean; destacado?: boolean; id?: string;
+}) {
   const idPropio = useId();
   const id = idFijo ?? idPropio;
   const estado = useEstadoVoz();
@@ -323,7 +385,11 @@ export function BotonEscuchar({ texto, etiqueta = "Escuchar", compacto, destacad
   if (estado.leyendo !== id) {
     return (
       <span className="voz-controles">
-        <button type="button" className={clase} onClick={() => leerEnVoz(id, texto())} aria-label={etiqueta} title={etiqueta}>
+        <button type="button" className={clase} aria-label={etiqueta} title={etiqueta} onClick={(e) => {
+          const partes = guion?.();
+          if (partes) leerGuion(id, partes, e.currentTarget.closest("[data-ambito-lectura]"));
+          else leerEnVoz(id, texto?.() ?? "");
+        }}>
           <Icono nombre="bocina" tam={compacto ? 16 : 18} />{compacto ? null : <span>{etiqueta}</span>}
         </button>
         {fallo}
@@ -429,20 +495,23 @@ type PdfListo = { archivo: Blob; nombre: string };
 export function BotonPdf({ tramite, compacto }: { tramite: Tramite; compacto?: boolean }) {
   const { salud } = useDatos();
   const boton = useRef<HTMLButtonElement>(null);
-  const [pdf, setPdf] = useState<PdfListo | null>(null);
+  const [grande, setGrande] = useLetraGrande();
+  const [pdf, setPdf] = useState<{ grande: boolean; listo: PdfListo } | null>(null);
   const [estado, setEstado] = useState<"" | "preparando" | "error" | "hecho">("");
-  const promesa = useRef<Promise<PdfListo | null> | null>(null);
+  const promesa = useRef<{ grande: boolean; espera: Promise<PdfListo | null> } | null>(null);
   const institucion = salud?.institucion ?? "";
   const preparar = useCallback((): Promise<PdfListo | null> => {
-    if (!promesa.current) {
+    if (!promesa.current || promesa.current.grande !== grande) {
       setEstado("preparando");
       const requisitos = requisitosNumerados(tramite.requisitos ?? "").map((texto) => ({ texto, trae: false }));
-      promesa.current = crearPdfDeFicha(tramite, requisitos, { nombre: "", modulo: "" }, { titulo: "Ficha de trámite", institucion, consulta: true })
-        .then((r) => { setPdf(r); setEstado(""); return r; })
-        .catch(() => { promesa.current = null; setEstado("error"); return null; });
+      const para = grande;
+      const espera = crearPdfDeFicha(tramite, requisitos, { nombre: "", modulo: "" }, { titulo: "Ficha de trámite", institucion, consulta: true, grande: para })
+        .then((r) => { if (promesa.current?.espera === espera) { setPdf({ grande: para, listo: r }); setEstado(""); } return r; })
+        .catch(() => { if (promesa.current?.espera === espera) { promesa.current = null; setEstado("error"); } return null; });
+      promesa.current = { grande: para, espera };
     }
-    return promesa.current;
-  }, [tramite, institucion]);
+    return promesa.current.espera;
+  }, [tramite, institucion, grande]);
   useEffect(() => {
     const el = boton.current;
     if (!el || document.documentElement.classList.contains("equipo-modesto")) return;
@@ -451,18 +520,47 @@ export function BotonPdf({ tramite, compacto }: { tramite: Tramite; compacto?: b
     vigia.observe(el);
     return () => vigia.disconnect();
   }, [preparar]);
+  const alDia = pdf && pdf.grande === grande ? pdf.listo : null;
   const bajar = async () => {
-    const listo = pdf ?? (await preparar());
+    const listo = alDia ?? (await preparar());
     if (!listo) return;
     const como = await entregarArchivo(listo.archivo, listo.nombre, nombreAmable(tramite));
     if (como !== "cancelado") setEstado("hecho");
   };
-  const rotulo = estado === "error" ? "Reintentar el PDF" : estado === "preparando" && !pdf ? "Preparando el PDF…" : "Descargar PDF";
+  const rotulo = estado === "error" ? "Reintentar el PDF" : estado === "preparando" && !alDia ? "Preparando el PDF…" : "Descargar PDF";
   return (
-    <button ref={boton} type="button" className={compacto ? "enlace-boton" : "boton boton-claro"} onClick={() => void bajar()} aria-busy={estado === "preparando"}
-      title="La ficha en PDF: se guarda en el equipo o se comparte para imprimirla">
-      <Icono nombre="pdf" tam={compacto ? 16 : 18} />{rotulo}
-      {estado === "hecho" ? <span className="solo-lectores" role="status">PDF listo</span> : null}
+    <span className={"pdf-grupo" + (compacto ? " compacto" : "")}>
+      <button ref={boton} type="button" className={compacto ? "enlace-boton" : "boton boton-claro"} onClick={() => void bajar()} aria-busy={estado === "preparando"}
+        title="La ficha en PDF: se guarda en el equipo o se comparte para imprimirla">
+        <Icono nombre="pdf" tam={compacto ? 16 : 18} />{rotulo}
+        {estado === "hecho" ? <span className="solo-lectores" role="status">PDF listo</span> : null}
+      </button>
+      <BotonLetraGrande grande={grande} alCambiar={setGrande} compacto={compacto} />
+    </span>
+  );
+}
+
+/** «Letra grande»: el PDF y la impresión salen con letra de 16 puntos, para personas mayores o con baja visión. */
+export function BotonLetraGrande({ grande, alCambiar, compacto }: { grande: boolean; alCambiar(v: boolean): void; compacto?: boolean }) {
+  return (
+    <button type="button" className={"pdf-letra" + (grande ? " activo" : "") + (compacto ? " compacto" : "")} aria-pressed={grande} onClick={() => alCambiar(!grande)}
+      title={grande ? "El PDF y la impresión salen en letra grande. Toque para volver a la letra normal." : "Que el PDF y la impresión salgan en letra grande"}>
+      <Icono nombre="letra" tam={compacto ? 15 : 17} /><span>Letra grande</span>
+    </button>
+  );
+}
+
+/** «Agregar a mi carpeta»: junta varios trámites para llevarlos en un solo PDF. */
+export function BotonCarpeta({ tramite, compacto }: { tramite: Tramite; compacto?: boolean }) {
+  const carpeta = useCarpeta();
+  if (tramite.numero == null) return null;
+  const dentro = carpeta.tiene(tramite.id);
+  const llena = !dentro && carpeta.llena;
+  return (
+    <button type="button" className={(compacto ? "enlace-boton" : "boton boton-claro") + " boton-carpeta" + (dentro ? " activo" : "")} aria-pressed={dentro} disabled={llena}
+      title={dentro ? "Quitar este trámite de mi carpeta" : llena ? "La carpeta ya tiene seis trámites" : "Juntar varios trámites para llevarlos en un solo PDF"}
+      onClick={() => carpeta.alternar({ id: tramite.id, numero: tramite.numero, nombre: nombreAmable(tramite), area: tramite.area })}>
+      <Icono nombre="carpeta" tam={compacto ? 16 : 18} />{dentro ? "En mi carpeta" : llena ? "Carpeta llena" : "Agregar a mi carpeta"}
     </button>
   );
 }

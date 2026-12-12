@@ -268,4 +268,5 @@ function generar(ficha, folio, institucion, version, titulo, extra) {
   return d.bytes();
 }
 
-export { generar };
+// Las piezas de bajo nivel también las usa fichasPdf.js (letra grande y «Mi carpeta»); exportarlas no cambia el PDF.
+export { generar, ancho, cadena, f, limpiar, partir };

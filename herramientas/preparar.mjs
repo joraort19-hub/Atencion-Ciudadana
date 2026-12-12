@@ -9,7 +9,7 @@
 //      node herramientas/preparar.mjs --solo-revisar
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { armar, leerExcel, revisar } from "./catalogo.mjs";
@@ -27,8 +27,17 @@ const huella = (texto) => createHash("sha256").update(texto).digest("hex").slice
 
 // ---------------------------------------------------------------------------- 1. Excel
 console.log("Revisando el catálogo…");
+// Formatos oficiales: los archivos de la carpeta «formatos» (se publican en …/formatos/).
+const carpetaFormatos = join(raiz, "formatos");
+const formatos = new Map();
+if (existsSync(carpetaFormatos)) {
+  for (const nombre of readdirSync(carpetaFormatos)) {
+    const info = statSync(join(carpetaFormatos, nombre));
+    if (info.isFile() && !nombre.startsWith(".") && !/^leeme|^readme/i.test(nombre)) formatos.set(nombre, info.size);
+  }
+}
 const { tablas, problemas } = await leerExcel(join(raiz, RUTA_EXCEL));
-const { errores, avisos } = revisar(tablas, problemas);
+const { errores, avisos, sugerencias } = revisar(tablas, problemas, { formatos });
 for (const a of avisos) { console.log("  Aviso: " + a.texto); anotar("warning", "Aviso del catálogo", a.texto); }
 for (const e of errores) { console.log("  ERROR: " + e.texto); anotar("error", "Error en el catálogo", e.texto); }
 resumen.push("## Revisión del catálogo", "");
@@ -40,6 +49,13 @@ if (avisos.length) {
   resumen.push("", `<details><summary>${avisos.length} ${avisos.length === 1 ? "aviso" : "avisos"} (no detienen la publicación)</summary>`, "");
   for (const a of avisos) resumen.push("- ⚠️ " + a.texto);
   resumen.push("", "</details>");
+}
+if (sugerencias.length) {
+  resumen.push("", `<details><summary>${sugerencias.length} ${sugerencias.length === 1 ? "requisito parece" : "requisitos parecen"} ser otro trámite del catálogo (sugerencias)</summary>`, "",
+    "Si es correcto, anótelo en la columna «Requisitos que son otro trámite» (o acéptelo en el panel, en «Trámites»):", "");
+  for (const s of sugerencias) resumen.push(`- Trámite ${s.numero}, requisito ${s.posicion} («${s.requisito.slice(0, 80)}») → trámite ${s.destino} «${s.nombre}»: \`${s.posicion}=${s.destino}\``);
+  resumen.push("", "</details>");
+  console.log(`  ${sugerencias.length} requisitos parecen ser otro trámite del catálogo (se proponen en el panel).`);
 }
 const terminar = (codigo) => {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, resumen.join("\n") + "\n");
@@ -125,6 +141,7 @@ const CAMPOS_VISIBLES = {
   tiempo_respuesta: "tiempo de respuesta", vigencia: "vigencia", domicilio: "domicilio", horario: "horario", telefono: "teléfono",
   correo: "correo", enlace: "enlace en línea", presencial: "modalidad", digital: "modalidad", area: "área", facil_descripcion: "descripción sencilla",
   facil_requisitos: "requisitos sencillos", documento_generado: "documento que se obtiene", palabras_clave: "palabras clave",
+  formato: "formato oficial", formato_vigente: "formato oficial", formato_ejemplo: "formato oficial", requisitos_enlazados: "requisitos",
 };
 function diferencias(antes, despues) {
   const a = new Map(antes.tramites.map((t) => [t.id, t]));
@@ -187,6 +204,13 @@ const version = {
   publicado: new Date().toISOString(),
   frases_control: { aciertos, total },
 };
+// Formatos oficiales: se copian tal cual a la página (…/formatos/nombre.pdf).
+const destinoFormatos = join(raiz, "public", "formatos");
+rmSync(destinoFormatos, { recursive: true, force: true });
+if (formatos.size) {
+  mkdirSync(destinoFormatos, { recursive: true });
+  for (const nombre of formatos.keys()) copyFileSync(join(carpetaFormatos, nombre), join(destinoFormatos, nombre));
+}
 writeFileSync(join(destino, "catalogo.json"), textoCatalogo);
 writeFileSync(join(destino, "contenido.json"), textoContenido);
 writeFileSync(join(destino, "cambios.json"), JSON.stringify(cambios));
@@ -196,6 +220,6 @@ writeFileSync(join(destino, "version.json"), JSON.stringify(version));
 const rutaAcceso = join(raiz, "contenido", "acceso.json");
 if (existsSync(rutaAcceso)) writeFileSync(join(destino, "acceso.json"), readFileSync(rutaAcceso));
 else rmSync(join(destino, "acceso.json"), { force: true });
-console.log(`Listo: ${catalogo.tramites.length} trámites, ${(textoCatalogo.length / 1024).toFixed(0)} KB; ${cambios.length} versiones en el registro de cambios.`);
+console.log(`Listo: ${catalogo.tramites.length} trámites, ${(textoCatalogo.length / 1024).toFixed(0)} KB; ${cambios.length} versiones en el registro de cambios; ${formatos.size} formatos; ${catalogo.bajas.length} trámites dados de baja con aviso.`);
 resumen.push("", "## Publicación", "", `${catalogo.tramites.length} trámites publicados. Versión del catálogo: \`${version.version_catalogo}\`.`);
 terminar(0);

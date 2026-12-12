@@ -110,8 +110,23 @@ export function imprimirSolo(elemento: Element | null | undefined): void {
   window.print();
 }
 
-/** Dirección pública de un trámite, para los códigos QR y los enlaces. */
-export function enlaceDeTramite(numero: number | null, escuchar = false): string {
+/**
+ * Dirección de un formato oficial: un enlace completo (https://…) o un archivo de la carpeta
+ * «formatos» del repositorio (solicitud.pdf), que se publica junto con la página.
+ */
+export function enlaceDeFormato(valor: string | null | undefined): string {
+  const v = String(valor ?? "").trim();
+  if (!v) return "";
+  if (/^https?:\/\//i.test(v)) { try { return new URL(v).toString(); } catch { return ""; } }
+  const nombre = v.replace(/^\.?\/?formatos\//i, "");
+  if (!/^[\w\u00c0-\u024f .()-]{1,120}\.(pdf|docx?|xlsx?)$/i.test(nombre) || nombre.includes("..")) return "";
   const base = window.location.href.split("#")[0]!.split("?")[0]!;
-  return `${base}#/ciudadano?t=${numero ?? ""}${escuchar ? "&escuchar=1" : ""}`;
+  return new URL("formatos/" + encodeURIComponent(nombre), base).toString();
+}
+
+/** Dirección pública de un trámite, para los códigos QR y los enlaces. */
+export function enlaceDeTramite(numero: number | null, escuchar = false, huella = ""): string {
+  const base = window.location.href.split("#")[0]!.split("?")[0]!;
+  // «v» lleva la huella de la ficha al imprimir: si después cambia, la página lo avisa al escanear.
+  return `${base}#/ciudadano?t=${numero ?? ""}${escuchar ? "&escuchar=1" : ""}${huella ? "&v=" + huella : ""}`;
 }

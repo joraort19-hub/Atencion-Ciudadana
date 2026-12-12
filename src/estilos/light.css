@@ -796,3 +796,181 @@ html, body { touch-action: manipulation; }
     html[data-tema="contraste"] .pagina-ciudadano .redactar-capsula:has(.campo:focus-visible) { outline: 4px solid #000; outline-offset: 2px; box-shadow: 0 0 0 2px #000, 0 0 0 10px var(--dorado); }
   }
 }
+
+/* ================================================================== ficha: en breve, niveles, pictogramas y lectura */
+/* CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA */
+:root { --lectura-fondo: #f7e9c6; --lectura-borde: #bc955c; --lectura-palabra: #9f2241; --lectura-palabra-letra: #fff; }
+@media screen {
+  :is(html[data-tema="oscuro"], html[data-tema="gala"]) { --lectura-fondo: rgba(188, 149, 92, 0.26); --lectura-borde: #ddc9a3; --lectura-palabra: #ddc9a3; --lectura-palabra-letra: #2a0b14; }
+  html[data-tema="contraste"] { --lectura-fondo: #fff3b0; --lectura-borde: #000; --lectura-palabra: #000; --lectura-palabra-letra: #fff; }
+}
+
+/* ---- en breve: costo, tiempo, lugar y cuántos requisitos */
+.ficha-en-breve { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 12px 28px 2px; list-style: none; }
+.ficha-en-breve li { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 5px 11px; border: 1px solid var(--linea); border-radius: 999px; background: var(--suave); font-size: 0.95rem; font-weight: 600; line-height: 1.25; color: var(--tinta); }
+.ficha-en-breve li span { overflow-wrap: anywhere; }
+.ficha-en-breve .icono { flex: none; color: var(--acento); }
+@media (max-width: 900px) { .ficha-en-breve { padding-inline: 16px; } }
+
+/* ---- regreso al trámite del que se venía */
+.ficha-regreso { display: inline-flex; align-items: center; gap: 8px; margin: 12px 16px 0; padding: 8px 14px; border: 2px solid var(--acento); border-radius: 14px; background: transparent; color: var(--acento); font: inherit; font-weight: 700; line-height: 1.3; cursor: pointer; }
+.ficha-regreso svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ficha-regreso span { overflow-wrap: anywhere; text-align: left; }
+.ficha-regreso:hover { background: var(--suave); }
+
+/* ---- formato oficial */
+.ficha-formato-nota { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0 28px 10px; font-size: 0.9rem; color: var(--tinta-suave); }
+@media (max-width: 900px) { .ficha-formato-nota { padding-inline: 16px; } }
+
+/* ---- palabras sencillas (cuando el área las escribió) */
+.parte-facil.visible { display: block; margin-bottom: 12px; }
+
+/* ---- requisitos con pictograma */
+.req-lista { display: grid; gap: 2px; }
+.req { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 6px 8px 0; border-bottom: 1px solid var(--linea); border-radius: 6px; }
+.req-lista > .req:last-of-type { border-bottom: 0; }
+.req-picto { display: grid; justify-items: center; gap: 1px; padding-top: 1px; color: var(--acento); text-align: center; }
+.req-picto small { font-size: 0.62rem; font-weight: 700; line-height: 1.1; letter-spacing: 0.01em; color: var(--tinta-suave); overflow-wrap: anywhere; hyphens: auto; }
+.req-picto .picto { display: block; }
+.req-cuerpo { min-width: 0; }
+.req-cuerpo > p { margin: 0 0 0.35em; overflow-wrap: anywhere; }
+.req-cuerpo > p:last-child { margin-bottom: 0; }
+.req .requisito, .prechequeo .req .requisito { padding: 0; border-bottom: 0; }
+.req-hecho .req-picto { opacity: 0.55; }
+.req-grupo { display: flex; align-items: center; gap: 7px; margin: 12px 0 4px; padding: 6px 10px; border-left: 4px solid var(--dorado); background: var(--suave); font-weight: 800; font-size: 0.95rem; color: var(--tinta); }
+.req-grupo:first-child { margin-top: 0; }
+.req-grupo .icono { flex: none; color: var(--acento); }
+.req-enlace { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin-top: 6px; padding: 6px 12px; border: 2px solid var(--acento); border-radius: 999px; background: transparent; color: var(--acento); font: inherit; font-size: 0.92rem; text-align: left; cursor: pointer; }
+.req-enlace span { overflow-wrap: anywhere; }
+.req-enlace .icono { flex: none; }
+.req-enlace:hover, .req-enlace:focus-visible { background: var(--acento); color: var(--sobre-acento); }
+html[data-tema="contraste"] .req-picto small { color: #000; }
+html[data-tema="contraste"] .req { border-bottom-color: #000; }
+
+/* ---- ficha breve de otro trámite */
+.mini-ficha h3 { margin: 2px 0 12px; font-size: 1.35rem; line-height: 1.2; color: var(--tinta); overflow-wrap: anywhere; }
+.mini-numero { margin: 0; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.04em; color: var(--acento); }
+.mini-nota { margin: 12px 0 0; padding: 8px 12px; border-left: 4px solid var(--dorado); background: var(--suave); font-size: 0.95rem; }
+
+/* ---- dos niveles y secciones plegables (vista ciudadana en celular y tableta) */
+.ficha-contador { font-weight: 600; color: var(--tinta-suave); }
+.ficha-plegar { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ficha-plegar svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; transition: transform var(--rapido) ease; }
+.ficha-plegar[aria-expanded="true"] svg { transform: rotate(180deg); }
+.ficha-seccion.plegable > h2 { justify-self: stretch !important; }
+.ficha-niveles { display: grid; justify-items: center; gap: 6px; margin: 0; padding: 16px 16px 6px; text-align: center; }
+.ficha-niveles span { font-size: 0.85rem; color: var(--tinta-suave); }
+.ficha-ver-todo { min-width: min(100%, 260px); justify-content: center; }
+.ficha-ver-detalle { font-size: 0.9rem; color: var(--tinta-suave); }
+@media screen {
+  .ficha-seccion.plegable.plegada > .ficha-contenido { display: none; }
+  .ficha-nivel-esencial .ficha-extra, .ficha-nivel-esencial .solo-todo { display: none; }
+  .ficha:not(.ficha-nivel-esencial) .solo-esencial { display: none; }
+}
+@media print {
+  .solo-esencial, .ficha-niveles, .ficha-regreso, .req-enlace, .ficha-plegar svg { display: none !important; }
+  .req { break-inside: avoid; }
+  .req-picto { color: #691c32; }
+}
+
+/* ---- lo que se está leyendo en voz alta */
+[data-leyendo] { background: var(--lectura-fondo); box-shadow: -5px 0 0 var(--lectura-borde), 5px 0 0 var(--lectura-fondo); border-radius: 4px; scroll-margin: 110px 0 140px; }
+[data-lectura-activa] [data-leer]:not(a, button) { cursor: pointer; }
+::highlight(ac-frase) { background-color: transparent; text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 3px; text-decoration-color: #9f2241; }
+::highlight(ac-palabra) { background-color: #9f2241; color: #fff; }
+@media screen {
+  :is(html[data-tema="oscuro"], html[data-tema="gala"])::highlight(ac-frase) { text-decoration-color: #ddc9a3; }
+  :is(html[data-tema="oscuro"], html[data-tema="gala"])::highlight(ac-palabra) { background-color: #ddc9a3; color: #2a0b14; }
+  html[data-tema="contraste"]::highlight(ac-frase) { text-decoration-color: #000; }
+  html[data-tema="contraste"]::highlight(ac-palabra) { background-color: #000; color: #fff; }
+  html[data-tema="contraste"] [data-leyendo] { outline: 3px solid #000; outline-offset: 2px; }
+  /* Quiosco: lectura guiada. Lo que suena crece y lo demás se atenúa. */
+  body.modo-quiosco [data-lectura-activa] [data-leer] { transition: opacity 0.25s ease; }
+  body.modo-quiosco [data-lectura-activa] [data-leer]:not([data-leyendo]) { opacity: 0.45; }
+  body.modo-quiosco [data-lectura-activa] [data-leyendo] { font-size: 1.14em; }
+}
+@media (prefers-reduced-motion: reduce) { body.modo-quiosco [data-lectura-activa] [data-leer] { transition: none; } }
+
+/* ================================================================== carpeta, letra grande, «este trámite cambió» */
+/* ---- PDF en letra grande: el interruptor va pegado al botón de descarga */
+.pdf-grupo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; max-width: 100%; }
+.pdf-letra { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 2px solid var(--linea); border-radius: 999px; background: transparent; color: var(--tinta); font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+.pdf-letra::before { content: ""; flex: none; width: 16px; height: 16px; border: 2px solid currentColor; border-radius: 4px; }
+.pdf-letra.activo { border-color: var(--acento); background: var(--suave); color: var(--acento); }
+.pdf-letra.activo::before { border-color: var(--acento); background: var(--acento) center / 12px 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E"); }
+.pdf-letra .icono { flex: none; }
+.pdf-letra.compacto { min-height: 34px; padding: 3px 10px; font-size: 0.84rem; border-width: 1.5px; }
+.pdf-letra:hover { border-color: var(--acento); }
+html[data-tema="contraste"] .pdf-letra { border-color: #000; }
+html[data-tema="contraste"] .pdf-letra.activo { background: #000; color: #fff; }
+html[data-tema="contraste"] .pdf-letra.activo::before { border-color: #fff; background-color: #000; }
+
+/* ---- mi carpeta */
+.boton-carpeta.activo { border-color: var(--acento); background: var(--suave); color: var(--acento); }
+.enlace-boton.boton-carpeta.activo { background: none; font-weight: 800; }
+.barra .barra-carpeta { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 4px 12px; border: 1.5px solid #ddc9a3; border-radius: 999px; background: transparent; color: #f6ebe0; font: inherit; font-size: 0.9rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.barra .barra-carpeta b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #ddc9a3; color: #2a1f23; font-size: 0.82rem; }
+.barra .barra-carpeta:hover, .barra .barra-carpeta:focus-visible { background: #ddc9a3; color: #2a1f23; }
+.barra .barra-carpeta:hover b, .barra .barra-carpeta:focus-visible b { background: #691c32; color: #fff; }
+@media (max-width: 900px), (pointer: coarse) and (max-width: 1366px) {
+  .barra .barra-carpeta { padding: 4px 8px; }
+  .barra .barra-carpeta span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.carpeta-vacia p { margin: 0 0 10px; }
+.carpeta-lista { display: grid; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.carpeta-lista li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 6px 6px 10px; border: 1px solid var(--linea); border-radius: 12px; background: var(--suave); }
+.carpeta-numero { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; background: var(--acento); color: var(--sobre-acento); font-weight: 800; }
+.carpeta-nombre { display: grid; gap: 1px; min-width: 0; padding: 4px 0; border: 0; background: none; color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.carpeta-nombre strong { overflow-wrap: anywhere; line-height: 1.25; }
+.carpeta-nombre small { color: var(--tinta-suave); font-size: 0.85rem; overflow-wrap: anywhere; }
+.carpeta-nombre:hover strong, .carpeta-nombre:focus-visible strong { text-decoration: underline; }
+.carpeta-quitar { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 999px; background: none; color: var(--tinta-suave); cursor: pointer; }
+.carpeta-quitar:hover, .carpeta-quitar:focus-visible { background: var(--papel); color: var(--acento); }
+.carpeta-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.carpeta-hecho { font-weight: 700; color: var(--acento); }
+.carpeta-nota { margin: 10px 0 14px; font-size: 0.9rem; color: var(--tinta-suave); }
+.carpeta-codigo { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: 12px; border: 1px dashed var(--linea); border-radius: 12px; }
+.carpeta-codigo p { margin: 0 0 6px; font-size: 0.95rem; }
+.carpeta-codigo svg, .carpeta-codigo canvas, .carpeta-codigo img { display: block; max-width: 132px; height: auto; border-radius: 6px; background: #fff; }
+.carpeta-clave strong { display: inline-block; padding: 4px 12px; border-radius: 8px; background: var(--suave); border: 1px solid var(--linea); font-size: 1.25rem; letter-spacing: 0.06em; overflow-wrap: anywhere; }
+@media (max-width: 480px) { .carpeta-codigo { grid-template-columns: 1fr; justify-items: center; text-align: center; } }
+
+/* ---- «este trámite cambió» */
+.dato.aviso-baja { border-left: 5px solid var(--dorado); padding-left: 12px; }
+.aviso-baja h4 { display: flex; align-items: center; gap: 8px; }
+.aviso-baja h4 .icono { flex: none; color: var(--acento); }
+.aviso-baja p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.aviso-baja-nuevo { font-weight: 700; }
+
+/* ---- lo que tarda un instante en abrirse */
+.cargando-parte { margin: 0; padding: 14px 4px; color: var(--tinta-suave); font-style: italic; }
+
+/* ---- media hoja «lo que le falta», con pictogramas */
+.hoja-picto { display: none; }
+@media print {
+  .hoja-faltan.con-pictos li { display: grid; grid-template-columns: 9pt 20pt 1fr; column-gap: 6pt; align-items: start; padding-left: 0; }
+  .hoja-faltan.con-pictos li::before { position: static; margin-top: 1.5pt; }
+  .hoja-faltan.con-pictos .hoja-picto { display: block; color: #000; }
+  .hoja-faltan.con-pictos .hoja-picto .picto { display: block; width: 16pt; height: 16pt; }
+  .pdf-letra, .boton-carpeta, .barra-carpeta, .cargando-parte { display: none !important; }
+}
+
+/* ---- impresión en letra grande (sigue al interruptor «Letra grande») */
+@media print {
+  html.impresion-grande { font-size: 15pt; }
+  html.impresion-grande .ficha h1 { font-size: 28pt; }
+  html.impresion-grande .ficha h1.titulo-medio { font-size: 23pt; }
+  html.impresion-grande .ficha h1.titulo-largo { font-size: 19pt; }
+  html.impresion-grande .ficha-resumen dd { font-size: 20pt; }
+  html.impresion-grande .ficha-seccion { grid-template-columns: 1fr; row-gap: 4pt; padding: 11pt 0; }
+  html.impresion-grande .ficha-seccion > h2 { font-size: 15pt; }
+  html.impresion-grande .ficha, html.impresion-grande .ficha-contenido, html.impresion-grande .texto-rico { line-height: 1.5; }
+  html.impresion-grande .req-picto small { font-size: 8.5pt; }
+  html.impresion-grande .req { grid-template-columns: 50pt minmax(0, 1fr); }
+  html.impresion-grande .req-picto .picto { width: 28pt; height: 28pt; }
+  html.impresion-grande .hoja-faltan li, html.impresion-grande .hoja-pie-datos { font-size: 14pt; }
+}
+
+/* ---- botones de la ficha: con letra muy grande en un celular angosto, el rótulo baja de renglón en vez de salirse */
+.ficha-acciones .boton, .ficha-acciones .pdf-grupo, .carpeta-acciones .boton, .mini-ficha .boton { max-width: 100%; }
+.ficha-acciones .boton, .carpeta-acciones .boton, .mini-ficha .boton, .pdf-letra { white-space: normal; text-align: left; overflow-wrap: anywhere; }

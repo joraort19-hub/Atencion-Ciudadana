@@ -36,6 +36,15 @@ export function TextoRico({ texto, casillas, glosar }: { texto: string; casillas
   });
 }
 
+/** Primera idea del texto, para no soltar un párrafo entero de entrada. */
+export function breve(texto: string, largo: number): string {
+  const limpio = String(texto ?? "").split("\n").map((l) => l.trim()).filter(Boolean).join(" ");
+  if (limpio.length <= largo) return limpio;
+  const corte = limpio.slice(0, largo);
+  const punto = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("; "));
+  return punto > largo * 0.5 ? corte.slice(0, punto + 1) : corte.slice(0, corte.lastIndexOf(" ")) + "…";
+}
+
 /** Separa el nombre del trámite de su lista de modalidades (A, B, C…). */
 export function partirNombre(nombre: string): { titulo: string; modalidades: string[] } {
   const lineas = lineasDe(nombre);

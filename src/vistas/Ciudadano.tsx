@@ -7,25 +7,38 @@
  */
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Ficha } from "../componentes/Ficha";
 import { useGlosador } from "../componentes/Glosario";
 import { Icono, categoriaDe } from "../componentes/Iconos";
 import { BotonInstalar, Cargando, Encabezado, Novedad, PieInstitucional, useEntradaInstalar, type EnlaceMenu } from "../componentes/Marco";
-import { Atajos, AvisoDeEmergencia, BotonEscuchar, BotonPdf, Compartir, Dialogo, Explorador, Microfono, OpcionesConIcono, PasosDeGuia, Rostro, Visto, horaCorta, useReporte, type Gesto } from "../componentes/Piezas";
-import type { Opcion, Tramite } from "../modelos/tipos";
+import { Atajos, AvisoDeEmergencia, BotonCarpeta, BotonEscuchar, BotonPdf, Compartir, Dialogo, Diferida, Explorador, Microfono, OpcionesConIcono, PasosDeGuia, Rostro, Visto, horaCorta, useReporte, type Gesto } from "../componentes/Piezas";
+import type { Baja, Opcion, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
-import { borrarCharla, guardarCharla, leerCharla, olvidarVentanilla, useRecientes, vieneDeVentanilla } from "../servicios/local";
+import { borrarCharla, guardarCharla, leerCharla, olvidarVentanilla, useCarpeta, useRecientes, vieneDeVentanilla, type Recordado } from "../servicios/local";
 import { motor, type Codigo, type RespuestaMotor } from "../servicios/motor";
-import { conTrato, detenerVoz, elegir, hayVoz, leerAjustesVoz, leerEnVoz, llenar, momentoDelDia, nombreAmable, respuestaPropia, textoDeFicha } from "../servicios/trato";
+import { conTrato, detenerVoz, elegir, guionDeFicha, hayVoz, leerAjustesVoz, leerEnVoz, leerGuion, llenar, momentoDelDia, nombreAmable, respuestaPropia, textoDeFicha, textoDeGuion, type Segmento } from "../servicios/trato";
 import { costoBreve, imprimirSolo } from "../utiles/formato";
-import { HOJAS, TextoRico, enlaceSeguro, esRequisito, partirNombre, requisitosNumerados, useHojas } from "../utiles/texto";
+import { HOJAS, TextoRico, breve, enlaceSeguro, esRequisito, partirNombre, requisitosNumerados, useHojas } from "../utiles/texto";
+
+// La ficha completa, la lista de requisitos con pictogramas y «Mi carpeta» se descargan cuando se usan:
+// así el arranque de la página pesa lo mismo que antes.
+// Al cargarse deja a la mano dos datos para leer en voz alta en el orden en que las cosas se ven en pantalla.
+let ordenarGuion: ((segmentos: Segmento[], tramite: Tramite) => Segmento[]) | null = null;
+let consultaMovil = "";
+const cargarFicha = () => import("../componentes/Ficha").then((m) => { ordenarGuion = m.ordenarGuion; consultaMovil = m.CONSULTA_MOVIL; return m; });
+const enMovil = () => Boolean(consultaMovil) && typeof window.matchMedia === "function" && window.matchMedia(consultaMovil).matches;
+const enOrden = (segmentos: Segmento[], tramite: Tramite): Segmento[] => (ordenarGuion ? ordenarGuion(segmentos, tramite) : segmentos);
+const piezaFicha = () => cargarFicha().then((m) => m.Ficha);
+const piezaRequisitos = () => cargarFicha().then((m) => m.ListaDeRequisitos);
+const piezaCarpeta = () => import("../componentes/Carpeta").then((m) => m.Carpeta);
+const abriendo = <p className="cargando-parte" aria-busy="true">Abriendo…</p>;
 
 type Parte = "requisitos" | "costo" | "donde" | "ficha";
 type Contenido =
   | { de: "persona"; texto: string }
   | { de: "asistente"; texto: string; atajos?: string[]; enlace?: { texto: string; url: string } }
   | { de: "asistente"; respuesta: RespuestaMotor }
-  | { de: "asistente"; parte: Parte; tramite: Tramite }
+  | { de: "asistente"; parte: Parte; tramite: Tramite; volver?: { clave: number; nombre: string } }
+  | { de: "asistente"; baja: Baja }
   | { de: "asistente"; tarjeta: Tramite }
   | { de: "asistente"; codigo: Codigo }
   | { de: "asistente"; oir: Tramite }
@@ -44,15 +57,11 @@ function textoDeTurno(turno: Turno): string {
     const deletreado = c.codigo.split("").filter((x) => x !== "-").join(" ");
     return `Su código de pre-chequeo es: ${deletreado}. ${c.faltan ? `Le faltan ${c.faltan} de ${c.total} requisitos.` : `Tiene los ${c.total} requisitos.`} Dígalo o muéstrelo en la ventanilla.`;
   }
-  if ("parte" in turno) {
-    const tr = turno.tramite;
-    const nombre = nombreAmable(tr);
-    if (turno.parte === "ficha") return textoDeFicha(tr, nombre);
-    if (turno.parte === "costo") return `Costo de ${nombre}: ${tr.costo || "por confirmar en el área responsable"}.`;
-    if (turno.parte === "donde") return [`${nombre} se tramita en ${tr.area}.`, tr.domicilio ? `Domicilio: ${tr.domicilio}.` : "", tr.horario ? `Horario: ${tr.horario}.` : "", tr.telefono ? `Teléfono: ${tr.telefono.replace(/\d{2,}/g, (g) => g.split("").join(" "))}.` : ""].filter(Boolean).join(" ");
-    const lista = requisitosNumerados(tr.requisitos);
-    return lista.length ? [`Requisitos de ${nombre}: son ${lista.length}.`, ...lista.map((r, i) => `Requisito ${i + 1}: ${r.replace(/^\d+\.\s*/, "")}.`)].join("\n") : `Requisitos de ${nombre}: ${tr.requisitos || "sin dato en el catálogo"}.`;
+  if ("baja" in turno) {
+    const b = turno.baja;
+    return `El trámite ${b.numero}${b.nombre ? ", " + b.nombre + "," : ""} cambió y ya no se ofrece con ese número. ${b.motivo} ${b.sustituto ? `Ahora se hace con el trámite ${b.sustituto}, que le muestro enseguida.` : "Escriba lo que necesita y le muestro los trámites vigentes."}`;
   }
+  if ("parte" in turno) return textoDeGuion(guionDeTurno(turno) ?? []);
   const r = turno.respuesta;
   const partes: string[] = [];
   if (r.aviso) partes.push(`${r.aviso.titulo}. ${r.aviso.texto}`);
@@ -71,6 +80,29 @@ function textoDeTurno(turno: Turno): string {
   return partes.join("\n");
 }
 
+/**
+ * Lo que dice una parte de un trámite (requisitos, costo, dónde o la ficha completa), tramo por tramo:
+ * así se puede resaltar en pantalla lo que va sonando. Las demás respuestas se leen de corrido.
+ */
+function guionDeTurno(turno: Turno): Segmento[] | null {
+  if (turno.de === "persona" || !("parte" in turno)) return null;
+  const tr = turno.tramite;
+  const nombre = nombreAmable(tr);
+  if (turno.parte === "ficha") return enOrden(guionDeFicha(tr, nombre, enMovil()), tr);
+  if (turno.parte === "costo") return [{ clave: "costo", decir: `Costo de ${nombre}: `, texto: String(tr.costo ?? "").trim() || "por confirmar en el área responsable" }];
+  if (turno.parte === "donde") {
+    const s: Segmento[] = [{ clave: "area", decir: `${nombre} se tramita en `, texto: tr.area }];
+    if (tr.domicilio) s.push({ clave: "domicilio", decir: "Domicilio: ", texto: tr.domicilio });
+    if (tr.horario) s.push({ clave: "horario", decir: "Horario: ", texto: tr.horario });
+    if (tr.telefono) s.push({ clave: "telefono", decir: `Teléfono: ${tr.telefono.replace(/\d{2,}/g, (g) => g.split("").join(" "))}`, texto: "" });
+    return s;
+  }
+  const lista = requisitosNumerados(tr.requisitos);
+  if (!lista.length) return [{ clave: "requisitos", decir: `Requisitos de ${nombre}: `, texto: String(tr.requisitos ?? "").trim() || "sin dato en el catálogo" }];
+  return enOrden([{ clave: "requisitos", decir: `Requisitos de ${nombre}: son ${lista.length}.`, texto: "" },
+    ...lista.map((r, i) => ({ clave: "req-" + i, decir: `Requisito ${i + 1}: `, texto: r.replace(/^\d+\.\s*/, "") }))], tr);
+}
+
 /** Lo esencial de la tarjeta de un trámite, en voz alta. */
 function textoDeTarjeta(tr: Tramite): string {
   const que = String(tr.facil_descripcion ?? "").trim() || breve(tr.informacion, 230);
@@ -80,17 +112,8 @@ function textoDeTarjeta(tr: Tramite): string {
     `Lo atiende ${tr.area}.`, cuantos ? `Pide ${cuantos === 1 ? "un requisito" : cuantos + " requisitos"}: puede pedirme la lista o escuchar la ficha completa.` : ""].filter(Boolean).join(" ");
 }
 
-/** Primera idea del texto, para no soltar un párrafo entero de entrada. */
-function breve(texto: string, largo: number): string {
-  const limpio = String(texto ?? "").split("\n").map((l) => l.trim()).filter(Boolean).join(" ");
-  if (limpio.length <= largo) return limpio;
-  const corte = limpio.slice(0, largo);
-  const punto = Math.max(corte.lastIndexOf(". "), corte.lastIndexOf("; "));
-  return punto > largo * 0.5 ? corte.slice(0, punto + 1) : corte.slice(0, corte.lastIndexOf(" ")) + "…";
-}
-
 /** Requisitos con casillas: la persona marca lo que ya tiene y obtiene un código para la ventanilla. */
-function Requisitos({ tramite: t, alCodigo }: { tramite: Tramite; alCodigo(codigo: Codigo): void }) {
+function Requisitos({ tramite: t, alCodigo, alAbrirTramite }: { tramite: Tramite; alCodigo(codigo: Codigo): void; alAbrirTramite(tramite: Tramite): void }) {
   const glosar = useGlosador();
   const [marcados, setMarcados] = useState<Set<number>>(new Set());
   const total = requisitosNumerados(t.requisitos).length;
@@ -99,14 +122,14 @@ function Requisitos({ tramite: t, alCodigo }: { tramite: Tramite; alCodigo(codig
   const pedir = async () => alCodigo(await motor.codigo(t.id, [...marcados]));
   return (
     <div className="dato">
-      <h4>Requisitos</h4>
+      <h4 data-leer="requisitos">Requisitos</h4>
       {facil ? <div className="texto-rico parte-facil en-sencillo" style={{ display: "block" }}><p className="subtitulo">En palabras sencillas</p><TextoRico texto={facil} glosar={glosar} /></div> : null}
-      {!total ? <div className="texto-rico"><TextoRico texto={t.requisitos} glosar={glosar} /></div> : (
+      {!total ? <div className="texto-rico" data-leer="requisitos"><TextoRico texto={t.requisitos} glosar={glosar} /></div> : (
         <>
           <p className="titulo-menor">Marque lo que ya tiene</p>
           <div className="progreso" aria-hidden="true"><span style={{ width: `${(marcados.size / total) * 100}%` }} /></div>
           <p className="progreso-texto" aria-live="polite">{marcados.size === total ? "¡Ya tiene todo! Puede acudir con confianza." : `Tiene ${marcados.size} de ${total}`}</p>
-          <div className="texto-rico prechequeo"><TextoRico texto={t.requisitos} casillas={{ marcados, alternar }} glosar={glosar} /></div>
+          <div className="texto-rico prechequeo"><Diferida pieza={piezaRequisitos} espera={abriendo} datos={{ tramite: t, casillas: { marcados, alternar }, glosar, alAbrirTramite }} /></div>
           <div className="prechequeo-pie">
             <button className="boton" type="button" onClick={() => void pedir()}>Obtener mi código</button>
             <small>Dígalo o muéstrelo en la ventanilla: ahí verán qué le falta, sin volver a preguntar.</small>
@@ -141,6 +164,8 @@ export function Ciudadano() {
   const campo = useRef<HTMLInputElement>(null);
   const consecutivo = useRef(guardada?.turnos.reduce((mayor, x) => Math.max(mayor, x.clave), 0) ?? 0);
   const recientes = useRecientes();
+  const carpeta = useCarpeta();
+  const [verCarpeta, setVerCarpeta] = useState(false);
   const arranque = useRef(false);
   const textos = contenido?.textos ?? {};
   const t = textos.ciudadano ?? {};
@@ -169,8 +194,14 @@ export function Ciudadano() {
     const ultimo = turnos[turnos.length - 1];
     if (!ultimo || ultimo.de !== "asistente" || "escribiendo" in ultimo || ultimo.clave <= ultimoLeido.current) return;
     ultimoLeido.current = ultimo.clave;
-    if (hayVoz() && leerAjustesVoz().auto && !("oir" in ultimo)) leerEnVoz("turno-" + ultimo.clave, textoDeTurno(ultimo));
+    if (hayVoz() && leerAjustesVoz().auto && !("oir" in ultimo)) {
+      const guion = guionDeTurno(ultimo);
+      if (guion) leerGuion("turno-" + ultimo.clave, guion, charla.current?.querySelector(`[data-clave="${ultimo.clave}"]`) ?? null);
+      else leerEnVoz("turno-" + ultimo.clave, textoDeTurno(ultimo));
+    }
   }, [turnos]);
+  // La ficha completa se trae un momento después de abrir la página, para que esté lista cuando se pida.
+  useEffect(() => { const espera = setTimeout(() => { void cargarFicha().catch(() => undefined); }, 3000); return () => clearTimeout(espera); }, []);
   // Al salir de esta pantalla, se calla.
   useEffect(() => () => detenerVoz(), []);
   useEffect(() => {
@@ -195,6 +226,19 @@ export function Ciudadano() {
     };
     agregar({ de: "asistente", escribiendo: true });
     try {
+      // Un número de trámite que ya no se publica (de un QR o un impreso viejo): se dice con claridad qué
+      // pasó y, si hay un trámite que lo reemplaza, se muestra enseguida.
+      let pregunta = limpio;
+      if (/^\d{1,4}$/.test(limpio)) {
+        const baja = await motor.baja(Number(limpio));
+        if (baja) {
+          await pausa(baja.nombre + " " + baja.motivo);
+          agregar({ de: "asistente", baja });
+          if (baja.sustituto == null) return;
+          pregunta = String(baja.sustituto);
+          agregar({ de: "asistente", escribiendo: true });
+        }
+      }
       // Preguntas sobre el asistente mismo (¿eres un robot?, ¿cómo te llamas?, quiero hablar con una persona).
       const propia = respuestaPropia(limpio, t, { nombre_asistente: nombreAsistente, total: salud?.tramites ?? 0, whatsapp: salud?.whatsapp ?? null });
       if (propia) {
@@ -202,8 +246,8 @@ export function Ciudadano() {
         agregar({ de: "asistente", texto: propia.texto, atajos: propia.atajos, enlace: propia.enlace });
         return;
       }
-      const r = await motor.preguntar(limpio, contexto, "ciudadano");
-      const conFrase = conTrato(r, limpio, textos, "ciudadano", salud?.tramites ?? 0) as RespuestaMotor;
+      const r = await motor.preguntar(pregunta, contexto, "ciudadano");
+      const conFrase = conTrato(r, pregunta, textos, "ciudadano", salud?.tramites ?? 0) as RespuestaMotor;
       await pausa(conFrase.texto ?? "");
       agregar({ de: "asistente", respuesta: { ...conFrase, quiso_decir: r.quiso_decir } });
       if (r.tipo === "tramite") recordar(r.tramite);
@@ -220,19 +264,65 @@ export function Ciudadano() {
     if (tr) { agregar({ de: "asistente", tarjeta: tr }); setContexto(o.id); recordar(tr); }
   }, [agregar, decir, recordar]);
 
-  // El QR de un trámite trae su número: #/ciudadano?t=86
+  /** Un requisito era otro trámite: se abre su ficha completa, con el camino de regreso al trámite del que se venía. */
+  const abrirEnlazado = useCallback((tr: Tramite, desde: { clave: number; nombre: string }) => {
+    detenerVoz();
+    agregar({ de: "persona", texto: nombreAmable(tr) });
+    agregar({ de: "asistente", parte: "ficha", tramite: tr, volver: desde });
+    setContexto(tr.id);
+    recordar(tr);
+  }, [agregar, recordar]);
+  const volverATurno = (clave: number) => {
+    charla.current?.querySelector(`[data-clave="${clave}"]`)?.scrollIntoView({ block: "start", behavior: document.documentElement.classList.contains("equipo-modesto") ? "auto" : "smooth" });
+  };
+
+  // El QR de un trámite trae su número (#/ciudadano?t=86) y, si salió de un impreso, la huella de la ficha
+  // de ese día (&v=…). El de una carpeta trae sus trámites (#/ciudadano?c=158-11-86).
+  const ponerEnCarpeta = carpeta.poner;
   useEffect(() => {
     if (!revision || arranque.current) return;
     const numero = parametros.get("t");
     if (parametros.get("quiosco") === "1") ponerQuiosco(true);
+    // Lo que pide el enlace se atiende una sola vez: se quita de la dirección para que, al recargar la
+    // página, no se repita la respuesta ni se vuelva a abrir la carpeta.
+    const atendido = () => {
+      const resto = new URLSearchParams(parametros);
+      for (const k of ["t", "escuchar", "v", "c"]) resto.delete(k);
+      setParametros(resto, { replace: true });
+    };
     if (numero && /^\d{1,4}$/.test(numero)) {
       arranque.current = true;
       const oir = parametros.get("escuchar") === "1";
-      void decir(numero, false).then(async () => {
-        if (!oir || !hayVoz()) return;
-        const tr = await motor.tramitePorNumero(Number(numero));
-        if (tr) agregar({ de: "asistente", oir: tr });
-      });
+      const impresa = parametros.get("v") ?? "";
+      atendido();
+      void (async () => {
+        const vigente = await motor.tramitePorNumero(Number(numero)).catch(() => null);
+        if (vigente?.huella && /^[a-z0-9]{5}$/.test(impresa) && vigente.huella !== impresa) {
+          agregar({ de: "asistente", texto: "Esta ficha cambió después de que se imprimió su hoja o se generó su código. Lo que ve aquí es lo vigente: revise de nuevo los requisitos, el costo y el lugar." });
+        }
+        await decir(numero, false);
+        if (oir && hayVoz() && vigente) agregar({ de: "asistente", oir: vigente });
+      })();
+      return;
+    }
+    const pedida = parametros.get("c") ?? "";
+    // Un dato que no se entiende (un enlace cortado o escrito a mano) se quita sin más.
+    if ((parametros.has("t") || parametros.has("c") || parametros.has("v")) && !/^\d{1,4}(-\d{1,4}){0,5}$/.test(pedida)) atendido();
+    if (/^\d{1,4}(-\d{1,4}){0,5}$/.test(pedida)) {
+      arranque.current = true;
+      atendido();
+      const numeros = [...new Set(pedida.split("-").map(Number))];
+      void Promise.all(numeros.map((n) => motor.tramitePorNumero(n))).then((lista) => {
+        const validos = lista.filter((x): x is Tramite => Boolean(x));
+        if (validos.length) {
+          ponerEnCarpeta(validos.map((x): Recordado => ({ id: x.id, numero: x.numero, nombre: nombreAmable(x), area: x.area })));
+          setVerCarpeta(true);
+        }
+        if (validos.length < numeros.length) {
+          agregar({ de: "asistente", texto: validos.length ? "Abrí su carpeta. Alguno de sus trámites ya no se ofrece con ese número; escríbame lo que necesita y le muestro el vigente."
+            : "Los trámites de esa carpeta ya no se ofrecen con esos números. Escríbame lo que necesita y le muestro los vigentes." });
+        }
+      }).catch(() => undefined);
     }
     // Efecto de arranque: se ejecuta una vez que el catálogo está listo.
   }, [revision]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -252,6 +342,10 @@ export function Ciudadano() {
     } catch { /* el equipo no permite pantalla completa (iPhone): se queda en la ventana */ }
   };
   useEffect(() => { document.body.classList.toggle("modo-quiosco", quiosco); }, [quiosco, listas]);
+  // En el quiosco, la carpeta es de quien lo está usando: al volver a la portada se vacía.
+  const vaciarCarpeta = carpeta.vaciar;
+  const hayEnCarpeta = carpeta.lista.length > 0;
+  useEffect(() => { if (quiosco && portada && hayEnCarpeta) { vaciarCarpeta(); setVerCarpeta(false); } }, [quiosco, portada, hayEnCarpeta, vaciarCarpeta]);
   // Si se llega a «?quiosco=1» sin recargar la página (por ejemplo, desde un enlace interno), también se activa.
   const pideQuiosco = parametros.get("quiosco") === "1";
   useEffect(() => { if (pideQuiosco && !quiosco && revision) ponerQuiosco(true); }, [pideQuiosco, revision]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -299,10 +393,10 @@ export function Ciudadano() {
       <article className="tarjeta-tramite" data-id={tr.id}>
         <header>
           <span className="tarjeta-icono"><Icono nombre={categoriaDe(tr.area, tr.secretaria)} tam={26} /></span>
-          <div><h3>{visible}</h3>{visible !== oficial ? <p className="tarjeta-oficial">Nombre oficial: {oficial}</p> : null}</div>
+          <div><h3 data-leer="titulo">{visible}</h3>{visible !== oficial ? <p className="tarjeta-oficial">Nombre oficial: {oficial}</p> : null}</div>
           <span className="tarjeta-placa" title="Número de trámite">{tr.numero ?? ""}</span>
         </header>
-        {queEs ? <p>{glosar ? glosar(queEs, new Set()) : queEs}</p> : null}
+        {queEs ? <p data-leer="que">{glosar ? glosar(queEs, new Set()) : queEs}</p> : null}
         <dl className="tarjeta-datos">{datosClave.map(([icono, e, v]) => <div key={e}><dt><Icono nombre={icono} tam={16} />{e}</dt><dd>{v}</dd></div>)}</dl>
         <div className="tarjeta-botones" role="group" aria-label="Más sobre este trámite">
           <button className="boton" type="button" onClick={() => parte(tr, "requisitos")}><Icono nombre="lista" tam={18} />Requisitos{cuantos ? ` (${cuantos})` : ""}</button>
@@ -311,8 +405,9 @@ export function Ciudadano() {
           <button className="boton boton-claro" type="button" onClick={() => parte(tr, "ficha")}>Ficha completa</button>
         </div>
         <div className="tarjeta-secundarias">
-          <BotonEscuchar texto={() => textoDeFicha(tr, visible)} etiqueta="Escuchar el trámite" />
+          <BotonEscuchar guion={() => guionDeFicha(tr, visible)} etiqueta="Escuchar el trámite" />
           <BotonPdf tramite={tr} compacto />
+          <BotonCarpeta tramite={tr} compacto />
           <button type="button" className="enlace-boton" onClick={() => setCompartir(tr)}><Icono nombre="compartir" tam={16} />Llevármelo en el celular</button>
           {reportar ? <a className="enlace-boton" href={reportar}><Icono nombre="correo" tam={16} />Reportar un dato incorrecto</a> : null}
         </div>
@@ -341,6 +436,18 @@ export function Ciudadano() {
         </div>
       );
     }
+    if ("baja" in turno) {
+      const b = turno.baja;
+      return (
+        <div className="dato aviso-baja" role="status">
+          <h4><Icono nombre="aviso" tam={20} />Este trámite cambió</h4>
+          <p>El trámite <strong>{b.numero}</strong>{b.nombre ? <> («{b.nombre}»)</> : null} ya no se ofrece con ese número.{b.motivo ? " " + b.motivo : ""}</p>
+          {b.sustituto != null
+            ? <p className="aviso-baja-nuevo">Ahora se hace con el <strong>trámite {b.sustituto}</strong>. Se lo muestro enseguida.</p>
+            : <p>Escríbame con sus palabras lo que necesita y le muestro los trámites vigentes.</p>}
+        </div>
+      );
+    }
     if ("codigo" in turno) {
       const c = turno.codigo;
       return (
@@ -351,10 +458,11 @@ export function Ciudadano() {
     }
     if ("parte" in turno) {
       const tr = turno.tramite;
-      if (turno.parte === "requisitos") return <Requisitos tramite={tr} alCodigo={(codigo) => agregar({ de: "asistente", codigo })} />;
+      const desdeAqui = { clave: turno.clave, nombre: nombreAmable(tr) };
+      if (turno.parte === "requisitos") return <Requisitos tramite={tr} alCodigo={(codigo) => agregar({ de: "asistente", codigo })} alAbrirTramite={(otro) => abrirEnlazado(otro, desdeAqui)} />;
       if (turno.parte === "costo") {
         return (
-          <div className="dato"><h4>Costo</h4><div className="texto-rico"><TextoRico texto={tr.costo} glosar={glosar} /></div>
+          <div className="dato"><h4>Costo</h4><div className="texto-rico" data-leer="costo"><TextoRico texto={tr.costo} glosar={glosar} /></div>
             {salud?.costos.nota && /\$|UMA/.test(tr.costo ?? "") ? <p className={"nota-costo" + (salud.costos.vencido ? " vencido" : "")}>{salud.costos.nota}</p> : null}</div>
         );
       }
@@ -362,24 +470,32 @@ export function Ciudadano() {
         return (
           <div className="dato"><h4>Dónde y horario</h4>
             <dl className="datos-clave">
-              <div><dt>Área</dt><dd>{tr.area}</dd></div>
-              <div><dt>Domicilio</dt><dd>{tr.domicilio || "Sin dato en el catálogo"}</dd></div>
-              <div><dt>Horario</dt><dd>{tr.horario || "Sin dato en el catálogo"}</dd></div>
-              {tr.telefono ? <div><dt>Teléfono</dt><dd><a href={"tel:" + tr.telefono.replace(/[^\d+]/g, "")}>{tr.telefono}</a></dd></div> : null}
+              <div data-leer="area"><dt>Área</dt><dd>{tr.area}</dd></div>
+              <div data-leer="domicilio"><dt>Domicilio</dt><dd>{tr.domicilio || "Sin dato en el catálogo"}</dd></div>
+              <div data-leer="horario"><dt>Horario</dt><dd>{tr.horario || "Sin dato en el catálogo"}</dd></div>
+              {tr.telefono ? <div data-leer="telefono"><dt>Teléfono</dt><dd><a href={"tel:" + tr.telefono.replace(/[^\d+]/g, "")}>{tr.telefono}</a></dd></div> : null}
               {tr.correo ? <div><dt>Correo</dt><dd><a href={"mailto:" + tr.correo}>{tr.correo}</a></dd></div> : null}
             </dl>
             {enlaceSeguro(tr.mapa) ? <p className="ver-mapa"><a href={enlaceSeguro(tr.mapa)} target="_blank" rel="noopener noreferrer">Ver la ubicación en el mapa</a></p> : null}</div>
         );
       }
       const reportar = reporte(tr);
-      return <Ficha tramite={tr} salud={salud} ciudadano acciones={
-        <>
-          <button className="boton" type="button" onClick={(e) => imprimirSolo(e.currentTarget.closest(".ficha"))}><Icono nombre="imprimir" tam={18} />Imprimir</button>
-          <BotonPdf tramite={tr} />
-          <button className="boton boton-claro" type="button" onClick={() => setCompartir(tr)}><Icono nombre="compartir" tam={18} />Llevármelo</button>
-          {reportar ? <a className="boton boton-claro" href={reportar}><Icono nombre="correo" tam={18} />Reportar un dato</a> : null}
-        </>
-      } />;
+      const regreso = turno.volver;
+      return (
+        <Diferida pieza={piezaFicha} espera={abriendo} datos={{
+          tramite: tr, salud, ciudadano: true, alAbrirTramite: (otro: Tramite) => abrirEnlazado(otro, desdeAqui),
+          volver: regreso ? { nombre: regreso.nombre, accion: () => volverATurno(regreso.clave) } : undefined,
+          acciones: (
+            <>
+              <button className="boton" type="button" onClick={(e) => imprimirSolo(e.currentTarget.closest(".ficha"))}><Icono nombre="imprimir" tam={18} />Imprimir</button>
+              <BotonPdf tramite={tr} />
+              <BotonCarpeta tramite={tr} />
+              <button className="boton boton-claro" type="button" onClick={() => setCompartir(tr)}><Icono nombre="compartir" tam={18} />Llevármelo</button>
+              {reportar ? <a className="boton boton-claro" href={reportar}><Icono nombre="correo" tam={18} />Reportar un dato</a> : null}
+            </>
+          ),
+        }} />
+      );
     }
     const r = turno.respuesta;
     const lista = (opciones: Opcion[]) => <OpcionesConIcono lista={opciones} alElegir={(id) => void abrir(opciones.find((x) => x.id === id)!)} />;
@@ -421,11 +537,20 @@ export function Ciudadano() {
       <Icono nombre="teclado" tam={18} /><span>Volver a la ventanilla</span>
     </Link>
   ) : null;
+  const enCarpeta = carpeta.lista.length;
+  const chipCarpeta = enCarpeta ? (
+    <button type="button" className="barra-carpeta" onClick={() => setVerCarpeta(true)} title="Mi carpeta: los trámites que juntó para llevárselos en un solo PDF"
+      aria-label={`Mi carpeta: ${enCarpeta === 1 ? "1 trámite" : enCarpeta + " trámites"}`}>
+      <Icono nombre="carpeta" tam={18} /><span>Mi carpeta</span><b>{enCarpeta}</b>
+    </button>
+  ) : null;
+  const entradaCarpeta: EnlaceMenu = { texto: "Mi carpeta" + (enCarpeta ? ` (${enCarpeta})` : ""), icono: "carpeta", accion: () => setVerCarpeta(true) };
   const enlaces: EnlaceMenu[] = quiosco
-    ? [{ a: "/privacidad", texto: "Aviso de privacidad", icono: "documento" }]
+    ? [entradaCarpeta, { a: "/privacidad", texto: "Aviso de privacidad", icono: "documento" }]
     : [
       ...(entradaInstalar ? [entradaInstalar] : []),
       { texto: "Ver todos los trámites", icono: "filtro", accion: () => setExplorar(true) },
+      entradaCarpeta,
       { a: "/ventanilla", texto: "Ventanilla (personal)", icono: "teclado" },
       { a: "/privacidad", texto: "Aviso de privacidad", icono: "documento" },
       { a: "/cambios", texto: "Cambios del catálogo", icono: "historial" },
@@ -454,7 +579,7 @@ export function Ciudadano() {
   return (
     <>
       <a className="saltar" href="#/" onClick={(e) => { e.preventDefault(); campo.current?.focus(); }}>Ir a escribir</a>
-      <Encabezado sistema="Trámites y servicios" inicio="/" enlaces={enlaces} extra={volverAVentanilla} alTocarMarca={alTocarMarca} />
+      <Encabezado sistema="Trámites y servicios" inicio="/" enlaces={enlaces} extra={<>{volverAVentanilla}{chipCarpeta}</>} alTocarMarca={alTocarMarca} />
       <div className="franja" />
       <Novedad />
       {!datos.listo ? <Cargando /> : (
@@ -512,13 +637,13 @@ export function Ciudadano() {
                   const ultimoDeLaAsistente = x.de === "asistente" && !turnos.slice(i + 1).some((y) => y.de === "asistente");
                   const leido = x.de === "persona" && turnos.slice(i + 1).some((y) => y.de === "asistente" && !("escribiendo" in y));
                   return (
-                    <div key={x.clave} className={"turno turno-" + x.de + ("escribiendo" in x ? " turno-escribiendo" : "")}>
+                    <div key={x.clave} className={"turno turno-" + x.de + ("escribiendo" in x ? " turno-escribiendo" : "")} data-clave={x.clave} data-ambito-lectura={x.de === "asistente" ? "" : undefined}>
                       {x.de === "asistente" ? <Rostro quieta={!ultimoDeLaAsistente} gesto={ultimoDeLaAsistente && "escribiendo" in x ? "pensando" : "atenta"} /> : null}
                       <div className="turno-cuerpo">
                         {contenidoDe(x)}
                         {"escribiendo" in x ? null : (
                           <span className="turno-hora"><time dateTime={new Date(x.hora || Date.now()).toISOString()}>{horaCorta(x.hora || Date.now())}</time>{x.de === "persona" ? <Visto leido={leido} /> : null}
-                            {x.de === "asistente" && !("oir" in x) ? <BotonEscuchar compacto id={"turno-" + x.clave} texto={() => textoDeTurno(x)} etiqueta="Escuchar esta respuesta" /> : null}</span>
+                            {x.de === "asistente" && !("oir" in x) ? <BotonEscuchar compacto id={"turno-" + x.clave} guion={() => guionDeTurno(x)} texto={() => textoDeTurno(x)} etiqueta="Escuchar esta respuesta" /> : null}</span>
                         )}
                       </div>
                     </div>
@@ -549,6 +674,9 @@ export function Ciudadano() {
         <Explorador alElegir={(id) => { void motor.tramite(id).then((tr) => tr && void abrir(tr)); }} />
       </Dialogo>
       {compartir ? <Compartir tramite={compartir} alCerrar={() => setCompartir(null)} /> : null}
+      {verCarpeta ? (
+        <Diferida pieza={piezaCarpeta} datos={{ abierta: true, alCerrar: () => setVerCarpeta(false), alAbrir: (x: Recordado) => { setVerCarpeta(false); void abrir({ id: x.id, numero: x.numero, nombre: x.nombre }); } }} />
+      ) : null}
       {cuentaAtras > 0 ? (
         <div className="quiosco-aviso" role="alertdialog" aria-live="assertive">
           <p>¿Sigue ahí? En {cuentaAtras} segundos volveremos al inicio para cuidar su privacidad.</p>

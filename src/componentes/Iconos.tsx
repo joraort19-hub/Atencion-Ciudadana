@@ -58,6 +58,7 @@ const TRAZOS: Record<string, ReactNode> = {
   bocina: <><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" /><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8" /></>,
   pausa: <><path d="M9 6.5v11M15 6.5v11" /></>,
   reproducir: <path d="M8.5 5.8v12.4l9.8-6.2z" />,
+  carpeta: <path d="M3.5 7.6a2 2 0 0 1 2-2h4l2 2.3h7a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />,
   detener: <rect x="6.8" y="6.8" width="10.4" height="10.4" rx="1.6" />,
   sinred: <><path d="M2.5 8.5a14 14 0 0 1 19 0M5.5 12a9.5 9.5 0 0 1 13 0M8.5 15.5a5 5 0 0 1 7 0" /><circle cx="12" cy="19" r="1" /><path d="M3 3l18 18" /></>,
   actualizar: <><path d="M20 11.5A8 8 0 0 0 5.5 7M4 12.5A8 8 0 0 0 18.5 17" /><path d="M5 3v4.5h4.5M19 21v-4.5h-4.5" /></>,

@@ -16,7 +16,13 @@ export interface Tramite extends Opcion {
   presencial: string; digital: string; inspeccion: string; autoridad_responsable: string; prevencion: string; domicilio: string; horario: string;
   telefono: string; correo: string; mapa: string; enlace: string; formato: string; fundamento_tramite: string; fundamento_requisitos: string;
   nombre_ciudadano: string; facil_descripcion: string; facil_requisitos: string; revisado_en: string;
+  /** Columnas opcionales del catálogo (un catálogo anterior no las trae). */
+  formato_vigente?: string; formato_ejemplo?: string; requisitos_enlazados?: string; requisitos_caso?: string; pictogramas?: string;
+  /** Cinco letras que cambian cuando cambia lo importante de la ficha (van en el QR de los impresos). */
+  huella?: string;
 }
+/** Un trámite que ya no se publica y, si lo hay, el número del que lo reemplaza. */
+export interface Baja { numero: number; nombre: string; sustituto: number | null; motivo: string }
 export interface Guia { id: number; titulo: string; descripcion: string; pasos: { titulo: string; nota: string; tramites: Opcion[] }[] }
 export interface Respuesta {
   tipo: string; texto: string; aviso: { titulo: string; texto: string } | null; guia: Guia | null; tramite: Tramite | null; opciones: Opcion[];

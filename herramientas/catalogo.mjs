@@ -4,10 +4,13 @@
 // El Excel (catalogo/catalogo.xlsx) es la fuente: se edita en la computadora y se sube al repositorio.
 // En cada publicación, este módulo lo lee, lo revisa y, si no hay errores, arma public/datos/catalogo.json.
 import ExcelJS from "exceljs";
+import { PICTOGRAMAS, archivoDeFormato, enlacesDe, huellaDeFicha, leerPares, plano, requisitosNumerados as numerados, sugerirEnlaces } from "../motor/requisitos.js";
 
 // ---------------------------------------------------------------------------------------------- hojas
-// Cada hoja: nombre visible, tabla interna, columnas [campo, encabezado, tipo, obligatoria, ancho].
+// Cada hoja: nombre visible, tabla interna, columnas [campo, encabezado, tipo, obligatoria, ancho, opcional].
 // Los encabezados se reconocen sin importar mayúsculas, acentos ni espacios de más.
+// «opcional» (true) marca las columnas que se agregaron después: un Excel anterior que no las tenga
+// sigue siendo válido (se leen como vacías).
 export const HOJAS = [
   {
     hoja: "Trámites", tabla: "tramites",
@@ -41,6 +44,13 @@ export const HOJAS = [
       ["revisado_en", "Revisado el", "texto", false, 14],
       ["activo", "Publicado (1 = sí, 0 = no)", "entero", true, 12],
       ["actualizado_en", "Actualizado el", "texto", false, 18],
+      ["formato_vigente", "Formato vigente desde", "texto", false, 16, true],
+      ["formato_ejemplo", "Ejemplo llenado del formato", "texto", false, 26, true],
+      ["requisitos_enlazados", "Requisitos que son otro trámite", "texto", false, 24, true],
+      ["requisitos_caso", "Requisitos solo si es su caso", "texto", false, 18, true],
+      ["pictogramas", "Pictogramas de los requisitos", "texto", false, 24, true],
+      ["sustituido_por", "Sustituido por", "entero", false, 12, true],
+      ["motivo_cambio", "Motivo del cambio", "texto", false, 36, true],
     ],
   },
   {
@@ -194,10 +204,10 @@ export async function leerExcel(rutaOBytes) {
     }
     const encabezados = (hoja.getRow(filaEncabezado).values || []).map((v) => claveDeEncabezado(valorDeCelda(v)));
     const posicion = {};
-    for (const [campo, rotulo, , obligatoria] of def.columnas) {
+    for (const [campo, rotulo, , obligatoria, , opcional] of def.columnas) {
       const i = encabezados.indexOf(claveDeEncabezado(rotulo));
       if (i < 0) {
-        if (obligatoria || def.tabla === "tramites" || def.tabla === "areas") problemas.push({ grave: true, hoja: def.hoja, texto: `Falta la columna «${rotulo}» en la hoja «${def.hoja}».` });
+        if (!opcional && (obligatoria || def.tabla === "tramites" || def.tabla === "areas")) problemas.push({ grave: true, hoja: def.hoja, texto: `Falta la columna «${rotulo}» en la hoja «${def.hoja}».` });
         continue;
       }
       posicion[campo] = i;
@@ -227,10 +237,67 @@ export async function leerExcel(rutaOBytes) {
   return { tablas, problemas };
 }
 
+// ---------------------------------------------------------------------------------------------- columnas nuevas
+/**
+ * Agrega al final de cada hoja las columnas opcionales que le falten (con el mismo estilo del encabezado).
+ * Así un Excel de antes puede recibir los datos nuevos sin rehacerlo. Devuelve los rótulos agregados.
+ */
+export function asegurarColumnas(libro) {
+  const agregadas = [];
+  for (const def of HOJAS) {
+    const faltantes = def.columnas.filter((c) => c[5]);
+    if (!faltantes.length) continue;
+    const hoja = libro.worksheets.find((h) => claveDeEncabezado(h.name) === claveDeEncabezado(def.hoja));
+    if (!hoja) continue;
+    let filaEncabezado = 0;
+    for (let r = 1; r <= Math.min(6, hoja.rowCount); r++) {
+      const textos = (hoja.getRow(r).values || []).map((v) => claveDeEncabezado(valorDeCelda(v)));
+      if (textos.includes(claveDeEncabezado(def.columnas[0][1]))) { filaEncabezado = r; break; }
+    }
+    if (!filaEncabezado) continue;
+    const renglon = hoja.getRow(filaEncabezado);
+    const encabezados = (renglon.values || []).map((v) => claveDeEncabezado(valorDeCelda(v)));
+    let ultima = 0;
+    encabezados.forEach((texto, i) => { if (texto) ultima = i; });
+    const modelo = ultima ? renglon.getCell(ultima) : null;
+    for (const [, rotulo, tipo, , ancho] of faltantes) {
+      if (encabezados.includes(claveDeEncabezado(rotulo))) continue;
+      ultima += 1;
+      const celda = renglon.getCell(ultima);
+      celda.value = rotulo;
+      if (modelo) celda.style = { ...modelo.style };
+      const columna = hoja.getColumn(ultima);
+      columna.width = ancho;
+      // Las celdas de esa columna, como texto y con ajuste de línea (igual que las demás).
+      for (let r = filaEncabezado + 1; r <= hoja.rowCount; r++) {
+        const c = hoja.getRow(r).getCell(ultima);
+        const vecina = hoja.getRow(r).getCell(ultima - 1);
+        c.style = { ...vecina.style, numFmt: tipo === "texto" ? "@" : vecina.style?.numFmt, alignment: tipo === "texto" ? { wrapText: true, vertical: "top" } : { vertical: "top", horizontal: "center" } };
+      }
+      encabezados[ultima] = claveDeEncabezado(rotulo);
+      agregadas.push(`${def.hoja}: ${rotulo}`);
+    }
+    if (hoja.autoFilter && typeof hoja.autoFilter === "object" && hoja.autoFilter.to) hoja.autoFilter = { from: { row: filaEncabezado, column: 1 }, to: { row: filaEncabezado, column: ultima } };
+  }
+  return agregadas;
+}
+
 // ---------------------------------------------------------------------------------------------- escritura
 const GUINDA = "FF691C32";
 const CREMA = "FFFAF6F0";
 const DORADO = "FFBC955C";
+
+/** Explicación de las columnas opcionales, para la hoja «Instrucciones». */
+export const INSTRUCCIONES_OPCIONALES = [
+    ["", ""],
+    ["Columnas opcionales de la hoja «Trámites» (se pueden dejar vacías):", "negrita"],
+    ["• «Formato»: el enlace del formato oficial, o el nombre de un archivo PDF guardado en la carpeta «formatos» del repositorio (por ejemplo: solicitud-licencia.pdf). «Formato vigente desde» lleva la fecha; «Ejemplo llenado del formato», otro archivo o enlace.", ""],
+    ["• «Requisitos que son otro trámite»: posición del requisito = número del trámite. Ejemplo: 3=158; 5=27 (el tercer requisito es el trámite 158 y el quinto, el 27).", ""],
+    ["• «Requisitos solo si es su caso»: posiciones de los requisitos que no aplican a todas las personas, separadas por coma (4, 7). Vacío: la página lo deduce en las listas largas. 0: no separar.", ""],
+    ["• «Pictogramas de los requisitos»: solo para corregir el dibujo que la página eligió. Ejemplo: 2=pago; 4=acta. Dibujos: " + Object.values(PICTOGRAMAS).map((x) => x.rotulo.toLowerCase()).join(", ") + ".", ""],
+    ["• «Sustituido por» y «Motivo del cambio»: al dejar de publicar un trámite (0 en «Publicado»), anote el número del trámite que lo reemplaza y el motivo en una línea. Quien llegue con un código QR o un enlace viejo verá el aviso y el trámite nuevo.", ""],
+    ["• El «Número» de un trámite dado de baja no se vuelve a usar en otro trámite.", ""],
+];
 
 /** Escribe el Excel a partir de las tablas (se usó para armar el primero; también sirve para exportar). */
 export async function escribirExcel(tablas, ruta, fecha = new Date()) {
@@ -258,6 +325,7 @@ export async function escribirExcel(tablas, ruta, fecha = new Date()) {
     ["• Los requisitos se escriben numerados (1. 2. 3.), uno por renglón de la celda (Alt + Enter): así la ventanilla puede marcarlos.", ""],
     ["• «Presencial» y «En línea» llevan «Sí» o se dejan vacíos.", ""],
     ["• Los números de trámite de «Pasos de guías» y «Orientaciones» van separados por coma: 86, 87, 90.", ""],
+    ...INSTRUCCIONES_OPCIONALES,
     ["", ""],
     ["Qué hay en cada hoja:", "negrita"],
     ...HOJAS.map((h) => [`• ${h.hoja}: ${h.nota}`, ""]),
@@ -306,15 +374,18 @@ const SI_NO = new Set(["", "Sí", "No"]);
 const numerosDe = (texto) => (String(texto ?? "").match(/\d+/g) ?? []).map(Number);
 const esEnlace = (t) => /^https?:\/\/[^\s]+$/i.test(t);
 const esCorreo = (t) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t);
-const requisitosNumerados = (texto) => String(texto ?? "").split("\n").map((l) => l.trim()).filter((l) => /^\d+\.\s/.test(l));
+const requisitosNumerados = numerados;
 
 /**
  * Revisa el catálogo. Los errores detienen la publicación; los avisos solo se informan.
  * Cada problema dice la hoja, el renglón de Excel y qué hacer.
  */
-export function revisar(tablas, problemasDeLectura = []) {
+export function revisar(tablas, problemasDeLectura = [], opciones = {}) {
   const errores = [];
   const avisos = [];
+  // Archivos de la carpeta «formatos» (nombre → bytes). Si no se pasa, no se revisa que existan.
+  const formatos = opciones.formatos ?? null;
+  const LIMITE_FORMATO = 3 * 1024 * 1024;
   const lugar = (hoja, fila) => (fila ? `Hoja «${hoja}», renglón ${fila}` : `Hoja «${hoja}»`);
   const error = (hoja, fila, texto) => errores.push({ hoja, fila, texto: `${lugar(hoja, fila)}: ${texto}` });
   const aviso = (hoja, fila, texto) => avisos.push({ hoja, fila, texto: `${lugar(hoja, fila)}: ${texto}` });
@@ -354,6 +425,7 @@ export function revisar(tablas, problemasDeLectura = []) {
   const activos = tramites.filter((t) => t.activo === 1);
   const porNumero = new Map(activos.filter((t) => t.numero != null).map((t) => [t.numero, t]));
   const porId = new Map(tramites.map((t) => [t.id, t]));
+  const sustitutoFinal = (t) => sustitutoDe(t, tramites);
 
   for (const t of tramites) {
     const H = "Trámites";
@@ -373,6 +445,56 @@ export function revisar(tablas, problemasDeLectura = []) {
       if (!t.requisitos) aviso(H, t._fila, "el trámite no tiene requisitos.");
       if (!t.costo) aviso(H, t._fila, "el trámite no tiene costo; si es gratuito escriba «Sin costo».");
       if (t.enlace && !esEnlace(t.enlace)) aviso(H, t._fila, `el enlace en línea «${t.enlace}» no empieza con https://.`);
+      // ---- formatos oficiales
+      for (const [campo, rotulo] of [["formato", "Formato"], ["formato_ejemplo", "Ejemplo llenado del formato"]]) {
+        const valor = String(t[campo] ?? "").trim();
+        if (!valor || esEnlace(valor)) continue;
+        const archivo = archivoDeFormato(valor);
+        if (!archivo) { aviso(H, t._fila, `«${rotulo}» dice «${valor}»: debe ser un enlace (https://…) o el nombre de un archivo de la carpeta «formatos» (por ejemplo solicitud.pdf). No se mostrará.`); continue; }
+        if (!formatos) continue;
+        const real = [...formatos.keys()].find((n) => n.toLowerCase() === archivo.toLowerCase());
+        if (!real) error(H, t._fila, `«${rotulo}»: no encuentro el archivo «${archivo}» en la carpeta «formatos» del repositorio. Súbalo o corrija el nombre.`);
+        else if (real !== archivo) error(H, t._fila, `«${rotulo}»: el archivo se llama «${real}» y la celda dice «${archivo}». Escríbalo igual, con las mismas mayúsculas.`);
+        else if (formatos.get(real) > LIMITE_FORMATO) error(H, t._fila, `«${rotulo}»: el archivo «${real}» pesa ${(formatos.get(real) / 1048576).toFixed(1)} MB; el máximo es 3 MB para que abra rápido en un celular.`);
+        else if (!/\.pdf$/i.test(real)) aviso(H, t._fila, `«${rotulo}»: «${real}» no es PDF; en un celular puede no abrirse. Conviene guardarlo como PDF.`);
+      }
+      if (t.formato_vigente && !t.formato) aviso(H, t._fila, "tiene «Formato vigente desde» pero no tiene «Formato».");
+      // ---- requisitos: enlaces a otros trámites, grupo «solo si es su caso» y pictogramas
+      const totalReq = requisitosNumerados(t.requisitos).length;
+      const pares = leerPares(t.requisitos_enlazados);
+      for (const malo of pares.malos) aviso(H, t._fila, `«Requisitos que son otro trámite»: no entiendo «${malo}». Se escribe posición=número, por ejemplo 3=158.`);
+      for (const [posicion, valor] of pares.pares) {
+        const destino = Number(valor);
+        if (posicion < 1 || posicion > totalReq) aviso(H, t._fila, `«Requisitos que son otro trámite»: el trámite tiene ${totalReq} requisitos numerados y la celda nombra el ${posicion}.`);
+        else if (!Number.isInteger(destino) || !porNumero.has(destino)) aviso(H, t._fila, `«Requisitos que son otro trámite»: el trámite número ${valor} no existe o no está publicado; ese requisito no llevará enlace.`);
+        else if (destino === t.numero) aviso(H, t._fila, "«Requisitos que son otro trámite»: un trámite no puede pedirse a sí mismo.");
+      }
+      for (const p of (String(t.requisitos_caso ?? "").match(/\d+/g) ?? []).map(Number)) {
+        if (p > totalReq) aviso(H, t._fila, `«Requisitos solo si es su caso»: el trámite tiene ${totalReq} requisitos numerados y la celda nombra el ${p}.`);
+      }
+      const dibujos = leerPares(t.pictogramas);
+      for (const malo of dibujos.malos) aviso(H, t._fila, `«Pictogramas de los requisitos»: no entiendo «${malo}». Se escribe posición=dibujo, por ejemplo 2=pago.`);
+      for (const [posicion, valor] of dibujos.pares) {
+        const clave = plano(valor).replace(/[^a-z]/g, "");
+        const existe = Object.keys(PICTOGRAMAS).some((k) => k === clave || plano(PICTOGRAMAS[k].rotulo).replace(/[^a-z]/g, "") === clave);
+        if (!existe) aviso(H, t._fila, `«Pictogramas de los requisitos»: no hay un dibujo llamado «${valor}». Los que hay: ${Object.values(PICTOGRAMAS).map((x) => x.rotulo.toLowerCase()).join(", ")}.`);
+        else if (posicion < 1 || posicion > totalReq) aviso(H, t._fila, `«Pictogramas de los requisitos»: el trámite tiene ${totalReq} requisitos numerados y la celda nombra el ${posicion}.`);
+      }
+      if (t.sustituido_por != null) aviso(H, t._fila, "«Sustituido por» solo se usa en trámites que ya no se publican (0 en «Publicado»); en este se ignora.");
+    } else if (t.activo === 0) {
+      // ---- trámite dado de baja: a cuál lleva
+      if (t.sustituido_por != null) {
+        if (t.sustituido_por === t.numero) error(H, t._fila, "«Sustituido por» no puede ser el número del mismo trámite.");
+        else if (!tramites.some((x) => x.numero === t.sustituido_por)) error(H, t._fila, `«Sustituido por»: el trámite número ${t.sustituido_por} no existe.`);
+        else if (!sustitutoFinal(t)) aviso(H, t._fila, `«Sustituido por»: el trámite ${t.sustituido_por} tampoco está publicado; quien llegue con un enlace viejo solo verá que el trámite ya no se ofrece.`);
+      }
+    }
+  }
+  // Dos trámites que se piden entre sí: la persona no sabría por cuál empezar.
+  const pedidos = new Map(activos.filter((t) => t.numero != null).map((t) => [t.numero, new Set(enlacesDe(t).values())]));
+  for (const t of activos) {
+    for (const destino of pedidos.get(t.numero) ?? []) {
+      if (destino > t.numero && pedidos.get(destino)?.has(t.numero)) aviso("Trámites", t._fila, `los trámites ${t.numero} y ${destino} se piden uno al otro como requisito: revise «Requisitos que son otro trámite».`);
     }
   }
   const nombres = new Map();
@@ -406,7 +528,25 @@ export function revisar(tablas, problemasDeLectura = []) {
   if (ajustes.uma && ajustes.uma.valor && !/^\d+(\.\d+)?$/.test(ajustes.uma.valor)) error("Ajustes", ajustes.uma._fila, "«uma» debe ser un número, por ejemplo 117.31.");
   if (!activos.length) error("Trámites", null, "no hay ningún trámite publicado.");
 
-  return { errores, avisos };
+  // Requisitos que parecen ser otro trámite: solo se proponen (no detienen ni cambian nada).
+  const sugerencias = sugerirEnlaces(activos).map((s) => {
+    const origen = activos.find((t) => t.numero === s.numero);
+    return { ...s, id: origen?.id ?? null, fila: origen?._fila ?? null, requisito: requisitosNumerados(origen?.requisitos)[s.posicion - 1] ?? "" };
+  });
+  return { errores, avisos, sugerencias };
+}
+
+/** El trámite publicado que reemplaza a uno dado de baja (siguiendo la cadena, hasta 6 pasos), o null. */
+export function sustitutoDe(tramite, tramites) {
+  let actual = tramite;
+  for (let paso = 0; paso < 6; paso++) {
+    if (actual.sustituido_por == null) return null;
+    const siguiente = tramites.find((x) => x.numero === actual.sustituido_por);
+    if (!siguiente || siguiente === tramite) return null;
+    if (siguiente.activo === 1) return siguiente;
+    actual = siguiente;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------- armado
@@ -427,13 +567,18 @@ export function armar(tablas) {
       const a = areas.get(t.area_id);
       const f = sinFila(t, CAMPOS_TRAMITE);
       for (const c of TEXTOS_LARGOS) f[c] = f[c] ?? "";
-      return {
+      const completo = {
         ...f,
         secretaria: a.secretaria, area: a.nombre,
         domicilio: t.domicilio_propio || a.domicilio, horario: t.horario_propio || a.horario,
         correo: a.correo, telefono: a.telefono, mapa: a.mapa, piso: a.piso, modulo: a.modulo, como_llegar: a.como_llegar,
         edificio_id: a.edificio_id ?? null, edificio: null, edificio_niveles: null, edificio_entrada: null, edificio_referencias: null, calculo: null,
       };
+      // Lo que solo sirve a los trámites dados de baja no viaja con los publicados.
+      delete completo.sustituido_por; delete completo.motivo_cambio;
+      // Cinco letras que cambian cuando cambia lo importante de la ficha (van en el QR de los impresos).
+      completo.huella = huellaDeFicha(completo);
+      return completo;
     })
     .sort((p, q) => (p.numero == null) - (q.numero == null) || (p.numero ?? 0) - (q.numero ?? 0) || p.id - q.id);
 
@@ -458,10 +603,20 @@ export function armar(tablas) {
     .sort((p, q) => p.guia_id - q.guia_id || p._orden - q._orden || p._i - q._i)
     .map(({ _orden, _i, ...p }) => p);
   const activos = new Set(tramites.map((t) => t.id));
+  // Trámites que ya no se publican: con su número se avisa a quien llega con un QR o un enlace viejo.
+  const publicados = new Set(tramites.map((t) => t.numero));
+  const bajas = (tablas.tramites ?? [])
+    .filter((t) => t.numero != null && !publicados.has(t.numero))
+    .map((t) => {
+      const nuevo = sustitutoDe(t, tablas.tramites ?? []);
+      return { numero: t.numero, nombre: String(t.nombre_ciudadano || t.nombre || "").split("\n")[0].trim().slice(0, 160),
+        sustituto: nuevo && publicados.has(nuevo.numero) ? nuevo.numero : null, motivo: String(t.motivo_cambio ?? "").split("\n")[0].trim().slice(0, 240) };
+    });
 
   return {
     formato: 1,
     tramites,
+    bajas,
     areas: listaAreas,
     glosario: (tablas.glosario ?? []).map((g) => ({ termino: g.termino, definicion: g.definicion, variantes: g.variantes ?? "" })),
     sinonimos: (tablas.sinonimos ?? []).map((s) => ({ termino: s.termino, equivalentes: s.equivalentes })),

@@ -34,6 +34,7 @@ export async function atender(metodo: string, args: unknown[]): Promise<unknown>
     case "explorar": return c.explorar(args[0] as never);
     case "tramite": return c.tramite(args[0] as number);
     case "tramitePorNumero": return c.tramitePorNumero(args[0] as number);
+    case "baja": return c.baja(args[0] as number);
     case "areas": return c.areas();
     case "glosario": return c.glosario();
     case "guia": return c.guia(args[0] as number);

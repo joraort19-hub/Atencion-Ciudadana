@@ -205,6 +205,8 @@ export function crearCatalogo(fuente, anio = new Date().getFullYear()) {
     },
     tramite(id) { return asistente.indice.tramites.get(id) ?? null; },
     tramitePorNumero(numero) { return porNumero.get(numero) ?? null; },
+    /** Un trámite que ya no se publica: { numero, nombre, sustituto, motivo } o null (para los avisos de «este trámite cambió»). */
+    baja(numero) { return (fuente.bajas ?? []).find((b) => b.numero === Number(numero)) ?? null; },
     areas() { return { secretarias: [...secretarias.values()] }; },
     glosario() { return { glosario }; },
     guias() { return { guias: [...guiasCompletas.values()].map((g) => ({ id: g.id, titulo: g.titulo, pasos: g.pasos.length })) }; },

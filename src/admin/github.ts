@@ -107,6 +107,17 @@ export class GitHub {
     }
   }
 
+  /** Los archivos de una carpeta (nombre y peso). Si la carpeta no existe, lista vacía. */
+  async carpeta(ruta: string): Promise<{ nombre: string; bytes: number }[]> {
+    try {
+      const d = await this.pedir<{ name: string; size: number; type: string }[]>(`${this.r}/contents/${ruta.split("/").map(encodeURIComponent).join("/")}`, `la carpeta «${ruta}»`);
+      return Array.isArray(d) ? d.filter((x) => x.type === "file").map((x) => ({ nombre: x.name, bytes: x.size })) : [];
+    } catch (falla) {
+      if (falla instanceof FallaGitHub && falla.estado === 404) return [];
+      throw falla;
+    }
+  }
+
   async leerTexto(ruta: string, ref?: string): Promise<string> {
     return new TextDecoder().decode((await this.leer(ruta, ref)).bytes);
   }

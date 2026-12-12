@@ -263,28 +263,47 @@ export function trocear(texto: string, maximo = 170): string[] {
 const sinNumero = (linea: string) => linea.replace(/^\d+\.\s*/, "").trim();
 const digitosSeparados = (tel: string) => tel.replace(/\d{2,}/g, (g) => g.split("").join(" "));
 
-/** Todo lo que dice la ficha de un trámite, en el orden en que una persona lo explicaría. */
-export function textoDeFicha(t: Tramite, nombre: string): string {
-  const p: string[] = [];
-  p.push(`${t.numero != null ? "Trámite número " + t.numero + ": " : ""}${nombre}.`);
-  if (t.area) p.push(`Lo atiende ${t.area}${t.secretaria && t.secretaria !== t.area ? ", de la " + t.secretaria : ""}.`);
-  const que = String(t.facil_descripcion || t.informacion || "").trim();
-  if (que) p.push(`Qué es: ${que}`);
+/**
+ * Un tramo de lo que se lee en voz alta. «clave» dice qué parte de la pantalla es (para resaltarla
+ * mientras se lee), «decir» es lo que solo se pronuncia («Requisito 3:») y «texto» lo que también está escrito.
+ */
+export interface Segmento { clave: string; decir?: string; texto: string }
+
+/** Todo lo que dice la ficha de un trámite, en el orden en que una persona lo explicaría, parte por parte. */
+export function guionDeFicha(t: Tramite, nombre: string, esencialPrimero = false): Segmento[] {
+  const dato = (v: unknown) => String(v ?? "").trim();
+  const cabeza: Segmento[] = [{ clave: "titulo", decir: t.numero != null ? "Trámite número " + t.numero + ": " : "", texto: nombre }];
+  if (t.area) cabeza.push({ clave: "area", decir: `Lo atiende ${t.area}${t.secretaria && t.secretaria !== t.area ? ", de la " + t.secretaria : ""}.`, texto: "" });
+  const que = dato(t.facil_descripcion || t.informacion);
+  if (que) cabeza.push({ clave: "que", decir: "Qué es: ", texto: que });
+  const lista: Segmento[] = [];
   const requisitos = requisitosNumerados(t.requisitos ?? "");
   if (requisitos.length) {
-    p.push(requisitos.length === 1 ? "Necesita un requisito." : `Necesita ${requisitos.length} requisitos.`);
-    requisitos.forEach((r, i) => p.push(`Requisito ${i + 1}: ${sinNumero(r)}.`));
-  } else if (String(t.requisitos ?? "").trim()) {
-    p.push(`Requisitos: ${String(t.requisitos).trim()}`);
+    lista.push({ clave: "requisitos", decir: requisitos.length === 1 ? "Necesita un requisito." : `Necesita ${requisitos.length} requisitos.`, texto: "" });
+    requisitos.forEach((r, i) => lista.push({ clave: "req-" + i, decir: `Requisito ${i + 1}: `, texto: sinNumero(r) }));
+  } else if (dato(t.requisitos)) {
+    lista.push({ clave: "requisitos", decir: "Requisitos: ", texto: dato(t.requisitos) });
   }
-  if (String(t.costo ?? "").trim()) p.push(`Costo: ${String(t.costo).trim()}`);
-  if (String(t.tiempo_respuesta ?? "").trim()) p.push(`Tiempo de respuesta: ${String(t.tiempo_respuesta).trim()}`);
-  if (String(t.vigencia ?? "").trim()) p.push(`Vigencia: ${String(t.vigencia).trim()}`);
-  if (String(t.domicilio ?? "").trim()) p.push(`Dónde: ${String(t.domicilio).trim()}`);
-  if (String(t.horario ?? "").trim()) p.push(`Horario: ${String(t.horario).trim()}`);
-  if (String(t.telefono ?? "").trim()) p.push(`Teléfono: ${digitosSeparados(String(t.telefono).trim())}`);
-  p.push("Le recomendamos confirmar los costos y requisitos en el área responsable.");
-  return p.map((x) => x.trim().replace(/([^.!?:])$/, "$1.")).join("\n");
+  const costo: Segmento[] = dato(t.costo) ? [{ clave: "costo", decir: "Costo: ", texto: dato(t.costo) }] : [];
+  const plazos: Segmento[] = [];
+  if (dato(t.tiempo_respuesta)) plazos.push({ clave: "tiempo", decir: "Tiempo de respuesta: ", texto: dato(t.tiempo_respuesta) });
+  if (dato(t.vigencia)) plazos.push({ clave: "vigencia", decir: "Vigencia: ", texto: dato(t.vigencia) });
+  const lugar: Segmento[] = [];
+  if (dato(t.domicilio)) lugar.push({ clave: "domicilio", decir: "Dónde: ", texto: dato(t.domicilio) });
+  if (dato(t.horario)) lugar.push({ clave: "horario", decir: "Horario: ", texto: dato(t.horario) });
+  if (dato(t.telefono)) lugar.push({ clave: "telefono", decir: `Teléfono: ${digitosSeparados(dato(t.telefono))}`, texto: "" });
+  const pie: Segmento = { clave: "pie", decir: "Le recomendamos confirmar los costos y requisitos en el área responsable.", texto: "" };
+  // En la ficha de dos niveles (celular) se lee en el orden en que está en pantalla: costo y lugar antes
+  // de los requisitos; así el resaltado baja por la ficha sin saltos. En lo demás, el orden de siempre.
+  return esencialPrimero ? [...cabeza, ...costo, ...lugar, ...lista, ...plazos, pie] : [...cabeza, ...lista, ...costo, ...plazos, ...lugar, pie];
+}
+
+/** El mismo guion, como un solo texto (para quien solo necesita leerlo de corrido). */
+export function textoDeGuion(segmentos: Segmento[]): string {
+  return segmentos.map((x) => ((x.decir ?? "") + x.texto).trim().replace(/([^.!?:])$/, "$1.")).join("\n");
+}
+export function textoDeFicha(t: Tramite, nombre: string): string {
+  return textoDeGuion(guionDeFicha(t, nombre));
 }
 
 // ---- quién está leyendo (los botones se enteran por aquí)
@@ -296,25 +315,51 @@ export function suscribirVoz(f: () => void): () => void { oyentesVoz.add(f); ret
 export function verEstadoVoz(): EstadoVoz { return estadoVoz; }
 function ponerEstado(e: Partial<EstadoVoz>): void { estadoVoz = { ...estadoVoz, ...e }; avisarVoz(); }
 
-let partesVoz: string[] = [];
+/** Una frase de la cola: lo que se pronuncia y, si viene de un guion, a qué parte de la pantalla corresponde. */
+interface FraseDeVoz { habla: string; clave?: string; escrito?: string; prefijo: number; igual: boolean }
+let partesVoz: FraseDeVoz[] = [];
 let indiceVoz = 0;
 let rondaVoz = 0;
 let vivas: SpeechSynthesisUtterance[] = []; // Chrome borra las frases en cola si nadie las sostiene
 let despierta = 0;
+
+// ---- qué se está leyendo ahora mismo (para resaltarlo en pantalla)
+/** La frase que suena: parte de la pantalla («clave»), el trozo escrito y, si el navegador lo avisa, la palabra. */
+export interface Lectura { id: string; ambito: Element | null; clave: string; escrito: string; palabra: [number, number] | null }
+let lectura: Lectura | null = null;
+let ambitoVoz: Element | null = null;
+const oyentesLectura = new Set<(l: Lectura | null) => void>();
+export function suscribirLectura(f: (l: Lectura | null) => void): () => void { oyentesLectura.add(f); return () => { oyentesLectura.delete(f); }; }
+export function verLectura(): Lectura | null { return lectura; }
+function ponerLectura(l: Lectura | null): void { lectura = l; oyentesLectura.forEach((f) => f(l)); }
 
 function hablarDesde(desde: number): void {
   const s = window.speechSynthesis;
   const ronda = ++rondaVoz;
   const ajustes = leerAjustesVoz();
   const voz = vozElegida(ajustes.voz);
+  const id = estadoVoz.leyendo ?? "";
   vivas = [];
   for (let k = desde; k < partesVoz.length; k++) {
-    const u = new SpeechSynthesisUtterance(partesVoz[k]!);
+    const frase = partesVoz[k]!;
+    const u = new SpeechSynthesisUtterance(frase.habla);
     u.lang = voz?.lang || "es-MX";
     if (voz) u.voice = voz;
     u.rate = ajustes.velocidad;
     u.pitch = 1;
-    u.onstart = () => { if (ronda === rondaVoz) indiceVoz = k; };
+    u.onstart = () => {
+      if (ronda !== rondaVoz) return;
+      indiceVoz = k;
+      if (frase.clave) ponerLectura({ id, ambito: ambitoVoz, clave: frase.clave, escrito: frase.escrito ?? "", palabra: null });
+    };
+    // Palabra por palabra, donde el navegador lo avisa y lo que suena es igual a lo escrito.
+    u.onboundary = (e) => {
+      if (ronda !== rondaVoz || !frase.clave || !frase.igual || !frase.escrito || (e.name && e.name !== "word")) return;
+      const inicio = e.charIndex - frase.prefijo;
+      if (inicio < 0 || inicio >= frase.escrito.length) return;
+      const resto = /^[^\s]+/.exec(frase.escrito.slice(inicio));
+      if (resto) ponerLectura({ id, ambito: ambitoVoz, clave: frase.clave, escrito: frase.escrito, palabra: [inicio, inicio + resto[0].length] });
+    };
     u.onend = () => { if (ronda === rondaVoz && k === partesVoz.length - 1) acabar(null); };
     u.onerror = (e) => {
       if (ronda !== rondaVoz || e.error === "interrupted" || e.error === "canceled") return;
@@ -338,20 +383,63 @@ function acabar(error: string | null): void {
   rondaVoz++;
   vivas = [];
   window.clearInterval(despierta);
+  ponerLectura(null);
+  ambitoVoz = null;
   ponerEstado({ leyendo: null, pausado: false, error });
+}
+
+function empezar(id: string, partes: FraseDeVoz[], ambito: Element | null): boolean {
+  if (!partes.length) return false;
+  rondaVoz++;
+  try { window.speechSynthesis.cancel(); } catch { /* nada en cola */ }
+  ponerLectura(null);
+  partesVoz = partes;
+  indiceVoz = 0;
+  ambitoVoz = ambito;
+  ponerEstado({ leyendo: id, ultimo: id, pausado: false, error: null });
+  hablarDesde(0);
+  return true;
 }
 
 /** Lee en voz alta. «id» dice qué botón lo pidió (para mostrar su estado). Devuelve false si no hay voz. */
 export function leerEnVoz(id: string, texto: string): boolean {
   if (!hayVoz()) return false;
-  const partes = trocear(paraLeer(texto));
-  if (!partes.length) return false;
+  return empezar(id, trocear(paraLeer(texto)).map((habla) => ({ habla, prefijo: 0, igual: false })), null);
+}
+
+/**
+ * Lee un guion (por partes) y avisa qué parte suena en cada momento, para resaltarla dentro de «ambito»
+ * (la ficha o la respuesta donde está el botón). Lo que se resalta se carga aparte, solo cuando se usa.
+ */
+export function leerGuion(id: string, segmentos: Segmento[], ambito: Element | null): boolean {
+  if (!hayVoz()) return false;
+  const frases: FraseDeVoz[] = [];
+  for (const seg of segmentos) {
+    const antes = paraLeer(seg.decir ?? "");
+    const trozos = String(seg.texto ?? "").split("\n").map((l) => l.trim()).filter(Boolean).flatMap((l) => trocear(l));
+    if (!trozos.length) { if (antes) trocear(antes).forEach((habla) => frases.push({ habla, clave: seg.clave, escrito: "", prefijo: 0, igual: false })); continue; }
+    trozos.forEach((escrito, i) => {
+      const dicho = paraLeer(escrito);
+      if (!dicho) return;
+      const prefijo = i === 0 && antes ? antes + " " : "";
+      frases.push({ habla: prefijo + dicho, clave: seg.clave, escrito, prefijo: prefijo.length, igual: dicho === escrito });
+    });
+  }
+  if (ambito) void import("./resaltado").then((m) => m.prepararResaltado()).catch(() => undefined);
+  return empezar(id, frases, ambito);
+}
+
+/** Durante la lectura de un guion: salta a la parte indicada (la persona tocó ese renglón). */
+export function leerDesdeClave(clave: string): boolean {
+  if (!estadoVoz.leyendo) return false;
+  const k = partesVoz.findIndex((f) => f.clave === clave);
+  if (k < 0) return false;
+  window.clearInterval(despierta);
   rondaVoz++;
-  try { window.speechSynthesis.cancel(); } catch { /* nada en cola */ }
-  partesVoz = partes;
-  indiceVoz = 0;
-  ponerEstado({ leyendo: id, ultimo: id, pausado: false, error: null });
-  hablarDesde(0);
+  try { window.speechSynthesis.cancel(); } catch { /* nada */ }
+  ponerEstado({ pausado: false });
+  indiceVoz = k;
+  hablarDesde(k);
   return true;
 }
 
@@ -375,6 +463,8 @@ export function detenerVoz(): void {
   rondaVoz++;
   window.clearInterval(despierta);
   try { window.speechSynthesis.cancel(); } catch { /* nada */ }
+  ponerLectura(null);
+  ambitoVoz = null;
   if (estadoVoz.leyendo || estadoVoz.pausado) ponerEstado({ leyendo: null, pausado: false });
 }
 

@@ -93,6 +93,28 @@ export function useRecientes() {
   return { lista, anotar, borrar };
 }
 
+/** «Mi carpeta»: hasta seis trámites para llevarlos juntos en un solo PDF (se guarda solo en este equipo). */
+export const MAXIMO_EN_CARPETA = 6;
+export function useCarpeta() {
+  const [lista, setLista] = useLocal<Recordado[]>("ac-carpeta", [], (v) => listaDe(v, recordado)?.filter((x) => x.numero != null).slice(0, MAXIMO_EN_CARPETA) ?? null);
+  const tiene = useCallback((id: number) => lista.some((f) => f.id === id), [lista]);
+  const alternar = useCallback((t: Recordado) => setLista((antes) => antes.some((f) => f.id === t.id) ? antes.filter((f) => f.id !== t.id)
+    : antes.length >= MAXIMO_EN_CARPETA || t.numero == null ? antes : [...antes, t]), [setLista]);
+  const poner = useCallback((nueva: Recordado[]) => setLista(nueva.filter((x) => x.numero != null).slice(0, MAXIMO_EN_CARPETA)), [setLista]);
+  const vaciar = useCallback(() => setLista([]), [setLista]);
+  return { lista, tiene, alternar, poner, vaciar, llena: lista.length >= MAXIMO_EN_CARPETA };
+}
+
+/** PDF e impresión en letra grande: lo que la persona eligió o, si no ha elegido, según el tamaño de letra de la página. */
+export function useLetraGrande(): [boolean, (v: boolean) => void] {
+  const [elegido, setElegido] = useLocal<"si" | "no" | "">("ac-pdf-grande", "", (v) => (v === "si" || v === "no" ? v : null));
+  const [letra] = useLocal<Letra>("ac-letra", "normal", limpiarLetra);
+  const grande = elegido ? elegido === "si" : letra !== "normal";
+  // La impresión de la página sigue al mismo ajuste que el PDF.
+  useEffect(() => { document.documentElement.classList.toggle("impresion-grande", grande); }, [grande]);
+  return [grande, useCallback((v: boolean) => setElegido(v ? "si" : "no"), [setElegido])];
+}
+
 /** La conversación de la pestaña abierta: si la persona recarga la página, la encuentra donde la dejó. */
 const CHARLA = "ac-charla";
 const DOS_HORAS = 2 * 3600 * 1000;
@@ -117,6 +139,7 @@ function turnoValido(x: unknown): boolean {
   }
   if (esObjeto(x.tramite) && typeof x.parte === "string") return typeof x.tramite.id === "number";
   for (const k of ["tarjeta", "oir"]) if (k in x) return esObjeto(x[k]) && typeof (x[k] as Record<string, unknown>).id === "number";
+  if (esObjeto(x.baja)) return typeof x.baja.numero === "number" && typeof x.baja.nombre === "string";
   if (esObjeto(x.codigo)) return typeof x.codigo.codigo === "string";
   return false;
 }

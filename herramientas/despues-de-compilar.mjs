@@ -21,7 +21,7 @@ const todos = archivos(dist).map((r) => relative(dist, r).split(sep).join("/"));
 // Lo indispensable para abrir la página sin internet. Los datos se guardan aparte (cambian más seguido).
 // El panel de administración (assets/admin-*) no se guarda: sin internet no puede hablar con GitHub.
 const esAdmin = (r) => r.startsWith("assets/admin-");
-const previos = todos.filter((r) => !r.startsWith("datos/") && r !== "sw.js" && !esAdmin(r) && !/\.(map|gz)$/.test(r));
+const previos = todos.filter((r) => !r.startsWith("datos/") && !r.startsWith("formatos/") && r !== "sw.js" && !esAdmin(r) && !/\.(map|gz)$/.test(r));
 const huella = createHash("sha256").update(previos.map((r) => r + ":" + statSync(join(dist, r)).size + ":" + createHash("sha1").update(readFileSync(join(dist, r))).digest("hex")).join("\n")).digest("hex").slice(0, 12);
 
 const sw = `/* Atención Ciudadana — service worker (generado al compilar; no se edita a mano).
@@ -90,6 +90,8 @@ self.addEventListener("fetch", (e) => {
   if (p.mode === "navigate") { e.respondWith(primeroRed(p, PAGINA, "index.html").catch(() => caches.match("index.html"))); return; }
   if (ruta === "datos/version.json" || ruta === "datos/cambios.json") { e.respondWith(primeroRed(p, DATOS, "datos/" + ruta.split("/").pop())); return; }
   if (ruta.startsWith("datos/")) { e.respondWith(url.search ? primeroGuardado(p, DATOS) : primeroRed(p, DATOS)); return; }
+  // Formatos oficiales: siempre el más reciente si hay internet; sin internet, el último que se abrió.
+  if (ruta.startsWith("formatos/")) { e.respondWith(primeroRed(p, "ac-formatos")); return; }
   e.respondWith(caches.match(p, { ignoreSearch: ruta.startsWith("static/css/") }).then((g) => g || fetch(p).then((r) => {
     if (r.ok && (ruta.startsWith("assets/") || ruta.startsWith("static/"))) { const copia = r.clone(); caches.open(PAGINA).then((c) => c.put(p, copia)); }
     return r;

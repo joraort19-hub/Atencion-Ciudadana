@@ -22,10 +22,13 @@ import { HOJAS, useHojas } from "../utiles/texto";
 import { cerrarAdmin } from "../servicios/local";
 import { abrirAcceso, crearAcceso, esAcceso, fuerza, type Acceso } from "./cifrado";
 import { FallaGitHub, GitHub, repositorioProbable, type Cambio, type Ejecucion, type Paso } from "./github";
-import type { Campo, Revision, Tabla } from "./excel";
+import type { Calidad, Campo, Examen, Hallazgo, Revision, Tabla } from "./excel";
 import "./panel.css";
 
 const RUTA_EXCEL = "catalogo/catalogo.xlsx";
+const CARPETA_FORMATOS = "formatos";
+/** Archivos de la carpeta «formatos» (nombre → bytes). null = no se pudo consultar: no se revisa que existan. */
+type Formatos = Map<string, number> | null;
 const RUTA_ACCESO = "contenido/acceso.json";
 const INACTIVIDAD = 30 * 60 * 1000;
 const enJSON = (valor: unknown) => new TextEncoder().encode(JSON.stringify(valor, null, 2) + "\n");
@@ -33,7 +36,8 @@ const fechaLarga = (iso: string) => {
   try { return new Date(iso).toLocaleString("es-MX", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); } catch { return iso; }
 };
 const descargar = (bytes: Uint8Array, nombre: string) => {
-  const tipo = nombre.endsWith(".json") ? "application/json" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  const tipo = nombre.endsWith(".json") ? "application/json" : nombre.endsWith(".pdf") ? "application/pdf"
+    : nombre.endsWith(".xlsx") ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/octet-stream";
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }));
   const a = document.createElement("a");
   a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
@@ -253,7 +257,8 @@ function SubirAGitHub({ gh, rama, pendiente, alSubido, alDescartar }: { gh: GitH
   const carpetas = useMemo(() => {
     const m = new Map<string, Archivo[]>();
     for (const a of pendiente.archivos) m.set(carpetaDe(a.ruta), [...(m.get(carpetaDe(a.ruta)) ?? []), a]);
-    return [...m.entries()];
+    // Los formatos van primero: así, cuando llegue el Excel que los nombra, el archivo ya está en su carpeta.
+    return [...m.entries()].sort((a, b) => Number(b[0] === CARPETA_FORMATOS) - Number(a[0] === CARPETA_FORMATOS));
   }, [pendiente]);
   const uno = pendiente.archivos.length === 1;
   return (
@@ -467,7 +472,7 @@ function Resumen({ sesion, alSeguir }: { sesion: Sesion; alSeguir(commit: string
 
 interface LibroCargado { bytes: Uint8Array; sha: string; revision: Revision }
 
-function Catalogo({ sesion, libro, publicar, alCambiarLibro }: { sesion: Sesion; libro: LibroCargado | null; publicar: Publicar; alCambiarLibro(bytes: Uint8Array): Promise<void> }) {
+function Catalogo({ sesion, libro, formatos, publicar, alCambiarLibro }: { sesion: Sesion; libro: LibroCargado | null; formatos: Formatos; publicar: Publicar; alCambiarLibro(bytes: Uint8Array): Promise<void> }) {
   const [nuevo, setNuevo] = useState<{ bytes: Uint8Array; nombre: string; revision: Revision } | null>(null);
   const [mensaje, setMensaje] = useState("");
   const [ocupado, setOcupado] = useState("");
@@ -483,7 +488,7 @@ function Catalogo({ sesion, libro, publicar, alCambiarLibro }: { sesion: Sesion;
     try {
       const bytes = new Uint8Array(await f.arrayBuffer());
       const { revisarExcel } = await cargarExcel();
-      setNuevo({ bytes, nombre: f.name, revision: await revisarExcel(bytes) });
+      setNuevo({ bytes, nombre: f.name, revision: await revisarExcel(bytes, formatos) });
     } catch (x) { setFalla("No pude leer ese archivo como Excel: " + mensajeDe(x)); } finally { setOcupado(""); if (archivo.current) archivo.current.value = ""; }
   };
   const publicarNuevo = async () => {
@@ -530,12 +535,93 @@ function Catalogo({ sesion, libro, publicar, alCambiarLibro }: { sesion: Sesion;
           ) : <p className="adm-nota">Corrija los errores en el Excel y vuelva a subirlo. La página publicada no cambia.</p>}
         </div>
       ) : null}
+      {libro && !nuevo ? <Pulir sesion={sesion} libro={libro} formatos={formatos} publicar={publicar} alCambiarLibro={alCambiarLibro} /> : null}
     </Seccion>
   );
 }
 
-function Editor({ sesion, libro, tabla, publicar, alCambiarLibro }: { sesion: Sesion; libro: LibroCargado | null; tabla: Tabla; publicar: Publicar; alCambiarLibro(bytes: Uint8Array): Promise<void> }) {
+/**
+ * Lo que el catálogo puede pulir sin que nada esté mal: requisitos que parecen ser otro trámite (se
+ * enlazan con un clic), requisitos que salen con el dibujo genérico y cuántos trámites ya tienen
+ * palabras sencillas y formato.
+ */
+function Pulir({ sesion, libro, formatos, publicar, alCambiarLibro }: { sesion: Sesion; libro: LibroCargado; formatos: Formatos; publicar: Publicar; alCambiarLibro(bytes: Uint8Array): Promise<void> }) {
+  const sugerencias = libro.revision.sugerencias;
+  const [elegidas, setElegidas] = useState<Set<string>>(new Set());
+  const [calidad, setCalidad] = useState<Calidad | null>(null);
+  const [ocupado, setOcupado] = useState("");
+  const [falla, setFalla] = useState("");
+  useEffect(() => { let vivo = true; void cargarExcel().then((m) => { if (vivo) setCalidad(m.calidadDe(libro.revision)); }); return () => { vivo = false; }; }, [libro]);
+  useEffect(() => { setElegidas(new Set()); }, [libro]);
+  const clave = (s: { numero: number; posicion: number }) => `${s.numero}:${s.posicion}`;
+  const alternar = (k: string) => setElegidas((antes) => { const n = new Set(antes); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const enlazar = async () => {
+    const lista = sugerencias.filter((s) => elegidas.has(clave(s)) && s.id != null);
+    if (!lista.length) return;
+    setOcupado("Anotando los enlaces en el Excel y revisándolo…"); setFalla("");
+    try {
+      const { editarRenglones, revisarExcel, conPar } = await cargarExcel();
+      const porTramite = new Map<number, string>();
+      for (const s of lista) {
+        const fila = libro.revision.tramites.find((t) => Number(t.id) === s.id);
+        porTramite.set(s.id!, conPar(porTramite.get(s.id!) ?? fila?.requisitos_enlazados ?? "", s.posicion, s.destino));
+      }
+      const bytes = await editarRenglones(libro.bytes, [...porTramite.entries()].map(([id, valor]) => ({ tabla: "tramites" as const, id, cambios: { requisitos_enlazados: valor } })));
+      const revision = await revisarExcel(bytes, formatos);
+      if (revision.errores.length) { setFalla("El Excel no pasó la revisión después de anotar los enlaces: " + revision.errores[0]!.texto); return; }
+      setOcupado(sesion.gh.conLlave ? "Guardando en GitHub…" : "Preparando el archivo para subirlo…");
+      await publicar([{ ruta: RUTA_EXCEL, bytes }], `Panel: enlaza ${lista.length === 1 ? "1 requisito" : lista.length + " requisitos"} con su trámite`);
+      await alCambiarLibro(bytes);
+    } catch (x) { setFalla(mensajeDe(x)); } finally { setOcupado(""); }
+  };
+  return (
+    <div className="adm-pulir">
+      <h3>Para pulir el catálogo</h3>
+      {calidad ? (
+        <div className="adm-cifras">
+          <div><span>Con palabras sencillas</span><strong>{calidad.publicados - calidad.sinPalabrasSencillas} de {calidad.publicados}</strong></div>
+          <div><span>Con formato oficial</span><strong>{calidad.conFormato} de {calidad.publicados}</strong></div>
+          <div><span>Requisitos con dibujo propio</span><strong>{calidad.requisitos - calidad.genericos.length} de {calidad.requisitos}</strong></div>
+        </div>
+      ) : null}
+      {sugerencias.length ? (
+        <div className="adm-tarjeta adm-sugerencias">
+          <h4>Requisitos que parecen ser otro trámite ({sugerencias.length})</h4>
+          <p className="adm-nota">Si lo confirma, en la ficha ese requisito lleva un enlace: la persona abre el otro trámite con un toque y regresa con otro. Marque solo los que sí sean ese trámite.</p>
+          <ul className="adm-opciones">
+            {sugerencias.map((s) => (
+              <li key={clave(s)}><label>
+                <input type="checkbox" checked={elegidas.has(clave(s))} onChange={() => alternar(clave(s))} />
+                <span><strong>Trámite {s.numero}, requisito {s.posicion}:</strong> «{s.requisito.length > 150 ? s.requisito.slice(0, 148) + "…" : s.requisito}»<small>Parece ser el trámite {s.destino}: {s.nombre}</small></span>
+              </label></li>
+            ))}
+          </ul>
+          <div className="adm-acciones">
+            <button className="boton" type="button" disabled={!elegidas.size || Boolean(ocupado)} onClick={() => void enlazar()}>{elegidas.size ? `Enlazar ${elegidas.size === 1 ? "el elegido" : "los " + elegidas.size + " elegidos"}` : "Elija cuáles enlazar"}</button>
+          </div>
+        </div>
+      ) : null}
+      {ocupado ? <Aviso tipo="info"><i className="adm-girando" /> {ocupado}</Aviso> : null}
+      {falla ? <Aviso tipo="mal">{falla}</Aviso> : null}
+      {calidad?.genericos.length ? (
+        <details className="adm-detalles">
+          <summary>{calidad.genericos.length} requisitos salen con el dibujo genérico («Requisito»)</summary>
+          <p className="adm-nota">No es un error: llevan el dibujo de una hoja. Para darles uno propio, abra el trámite en «Trámites» y use «Pictogramas de los requisitos» (por ejemplo 2=pago). Tipos: {calidad.tipos.filter((x) => x.clave !== "documento").map((x) => x.clave).join(", ")}.</p>
+          <ul>{calidad.genericos.slice(0, 80).map((g) => <li key={g.id + ":" + g.posicion}><strong>Trámite {g.numero}, requisito {g.posicion}:</strong> {g.texto.length > 120 ? g.texto.slice(0, 118) + "…" : g.texto}</li>)}</ul>
+          {calidad.genericos.length > 80 ? <p className="adm-nota">…y {calidad.genericos.length - 80} más.</p> : null}
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function Editor({ sesion, libro, tabla, formatos, alSubirFormato, publicar, alCambiarLibro }: {
+  sesion: Sesion; libro: LibroCargado | null; tabla: Tabla; formatos: Formatos; alSubirFormato(nombre: string, bytes: number): void; publicar: Publicar; alCambiarLibro(bytes: Uint8Array): Promise<void>;
+}) {
   const [buscar, setBuscar] = useState("");
+  // Archivos de formato elegidos en esta corrección: se publican junto con el Excel.
+  const [adjuntos, setAdjuntos] = useState<Record<string, Archivo>>({});
+  const [avisoFormato, setAvisoFormato] = useState("");
   const [id, setId] = useState<number | null>(null);
   const [valores, setValores] = useState<Record<string, string>>({});
   const [campos, setCampos] = useState<Campo[]>([]);
@@ -555,7 +641,7 @@ function Editor({ sesion, libro, tabla, publicar, alCambiarLibro }: { sesion: Se
   const abrir = (nuevoId: number) => {
     const f = filas.find((x) => Number(x.id) === nuevoId);
     if (!f) return;
-    setId(nuevoId); setFalla(""); setErrores(null);
+    setId(nuevoId); setFalla(""); setErrores(null); setAdjuntos({}); setAvisoFormato("");
     setValores(Object.fromEntries(campos.map((c) => [c.campo, c.forma === "publicado" ? String(f[c.campo] === 1 ? 1 : 0) : String(f[c.campo] ?? "")])));
   };
   const cambios = useMemo(() => {
@@ -572,19 +658,43 @@ function Editor({ sesion, libro, tabla, publicar, alCambiarLibro }: { sesion: Se
     if (!libro || id == null || !Object.keys(cambios).length) return;
     setOcupado("Aplicando el cambio al Excel y revisándolo…"); setFalla(""); setErrores(null);
     try {
-      const { editarRenglon, revisarExcel } = await cargarExcel();
+      const { editarRenglon, revisarExcel, esArchivoDeFormato } = await cargarExcel();
       const bytes = await editarRenglon(libro.bytes, tabla, id, cambios);
-      const revision = await revisarExcel(bytes);
+      // Solo se suben los archivos que el trámite sigue nombrando (si se cambió de idea, el archivo no viaja).
+      const nombrados = new Set(["formato", "formato_ejemplo"].map((c) => esArchivoDeFormato(valores[c])).filter(Boolean));
+      const porSubir = Object.values(adjuntos).filter((a) => nombrados.has(nombreDe(a.ruta)));
+      const conocidos: Formatos = formatos ? new Map([...formatos, ...porSubir.map((a) => [nombreDe(a.ruta), a.bytes.length] as [string, number])]) : null;
+      const revision = await revisarExcel(bytes, conocidos);
       if (revision.errores.length) { setErrores(revision); return; }
       setOcupado(sesion.gh.conLlave ? "Guardando en GitHub…" : "Preparando el archivo para subirlo…");
       const nombre = String(fila?.nombre_ciudadano || fila?.nombre || "");
       const que = tabla === "tramites" ? `el trámite ${fila?.numero ?? id}` : `el área ${id}`;
       const corto = nombre.length > 60 ? nombre.slice(0, 58).replace(/\s+\S*$/, "") + "…" : nombre;
-      await publicar([{ ruta: RUTA_EXCEL, bytes }], `Panel: corrige ${que} (${corto})`);
+      await publicar([...porSubir, { ruta: RUTA_EXCEL, bytes }], `Panel: corrige ${que} (${corto})`);
+      for (const a of porSubir) alSubirFormato(nombreDe(a.ruta), a.bytes.length);
+      setAdjuntos({});
       await alCambiarLibro(bytes);
     } catch (x) { setFalla(mensajeDe(x)); } finally { setOcupado(""); }
   };
   const esTramite = tabla === "tramites";
+  /** Un archivo de formato elegido en el equipo: se revisa, se le da un nombre limpio y se anota en el campo. */
+  const adjuntar = async (campo: string, lista: FileList | null) => {
+    const f = lista?.[0];
+    if (!f) return;
+    setAvisoFormato(""); setFalla("");
+    const { nombreDeFormato, EXTENSIONES_DE_FORMATO, PESO_MAXIMO_DE_FORMATO } = await cargarExcel();
+    const nombre = nombreDeFormato(f.name);
+    const extension = nombre.split(".").pop() ?? "";
+    if (!EXTENSIONES_DE_FORMATO.includes(extension)) { setFalla(`«${f.name}» no es un tipo de archivo aceptado. Use PDF (recomendado) o Word, Excel u ODT.`); return; }
+    if (f.size > PESO_MAXIMO_DE_FORMATO) { setFalla(`«${f.name}» pesa ${(f.size / 1048576).toFixed(1)} MB; el máximo es 3 MB para que abra rápido en un celular. Guárdelo como PDF «tamaño mínimo».`); return; }
+    if (!f.size) { setFalla(`«${f.name}» está vacío.`); return; }
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    if (extension === "pdf" && new TextDecoder("latin1").decode(bytes.slice(0, 5)) !== "%PDF-") { setFalla(`«${f.name}» tiene terminación .pdf pero no es un PDF de verdad. Ábralo y guárdelo de nuevo como PDF.`); return; }
+    setAdjuntos((antes) => ({ ...antes, [campo]: { ruta: `${CARPETA_FORMATOS}/${nombre}`, bytes } }));
+    setValores((v) => ({ ...v, [campo]: nombre }));
+    const yaEsta = formatos?.has(nombre);
+    setAvisoFormato(`«${nombre}» (${Math.max(1, Math.round(f.size / 1024))} KB) se publicará junto con este cambio${yaEsta ? " y reemplaza al archivo del mismo nombre que ya estaba" : ""}.${extension !== "pdf" ? " No es PDF: en un celular puede no abrirse; conviene PDF." : ""}`);
+  };
   return (
     <Seccion titulo={esTramite ? "Corregir un trámite" : "Corregir un área"} texto={esTramite ? "Busque el trámite, corrija lo necesario y guarde. El cambio se aplica al Excel del repositorio y se publica solo." : "Domicilio, horario, teléfono y correo de cada dependencia. Lo que cambie aquí se ve en todos sus trámites."}>
       {!libro ? <p className="adm-nota"><i className="adm-girando" /> Leyendo el Excel del repositorio…</p> : (
@@ -612,7 +722,16 @@ function Editor({ sesion, libro, tabla, publicar, alCambiarLibro }: { sesion: Se
                       <select className="campo" value={valores[c.campo] ?? "1"} onChange={(e) => setValores((v) => ({ ...v, [c.campo]: e.target.value }))}>
                         <option value="1">Sí, se muestra en la página</option><option value="0">No (se oculta sin borrarlo)</option>
                       </select>
-                    ) : <input className="campo" value={valores[c.campo] ?? ""} onChange={(e) => setValores((v) => ({ ...v, [c.campo]: e.target.value }))} />}
+                    ) : c.forma === "entero" ? <input className="campo" inputMode="numeric" pattern="[0-9]*" maxLength={4} value={valores[c.campo] ?? ""} onChange={(e) => setValores((v) => ({ ...v, [c.campo]: e.target.value.replace(/\D/g, "") }))} />
+                    : <input className="campo" value={valores[c.campo] ?? ""} onChange={(e) => setValores((v) => ({ ...v, [c.campo]: e.target.value }))} />}
+                  {c.forma === "formato" ? (
+                    <span className="adm-adjuntar">
+                      <span className="boton boton-claro boton-chico" role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLInputElement | null)?.click(); } }}
+                        onClick={(e) => { e.preventDefault(); (e.currentTarget.nextElementSibling as HTMLInputElement | null)?.click(); }}><Icono nombre="nuevo" tam={16} />Subir un archivo</span>
+                      <input type="file" hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.odt,application/pdf" onChange={(e) => { void adjuntar(c.campo, e.target.files); e.target.value = ""; }} />
+                      {adjuntos[c.campo] && nombreDe(adjuntos[c.campo]!.ruta) === (valores[c.campo] ?? "").trim() ? <em>Archivo listo: {nombreDe(adjuntos[c.campo]!.ruta)}</em> : null}
+                    </span>
+                  ) : null}
                   {c.ayuda ? <small>{c.ayuda}</small> : null}
                 </label>
               ))}
@@ -620,12 +739,202 @@ function Editor({ sesion, libro, tabla, publicar, alCambiarLibro }: { sesion: Se
                 <button className="boton" type="submit" disabled={Boolean(ocupado) || !Object.keys(cambios).length}>{Object.keys(cambios).length ? `Guardar ${Object.keys(cambios).length === 1 ? "1 cambio" : Object.keys(cambios).length + " cambios"}` : "Sin cambios"}</button>
                 <button className="boton boton-claro" type="button" onClick={() => abrir(id!)} disabled={!Object.keys(cambios).length}>Deshacer</button>
               </div>
+              {avisoFormato ? <Aviso tipo="info">{avisoFormato}</Aviso> : null}
               {ocupado ? <Aviso tipo="info"><i className="adm-girando" /> {ocupado}</Aviso> : null}
               {falla ? <Aviso tipo="mal">{falla}</Aviso> : null}
               {errores ? <Problemas revision={errores} /> : null}
             </form>
           ) : <div className="adm-vacio"><Icono nombre={esTramite ? "documento" : "lugar"} tam={40} /><p>Elija {esTramite ? "un trámite" : "un área"} de la lista.</p></div>}
         </div>
+      )}
+    </Seccion>
+  );
+}
+
+// ================================================================================================ buscar y reemplazar
+/** Un tramo de la celda alrededor de cada coincidencia: lo que se quita tachado y lo que se pone resaltado. */
+function AntesYDespues({ h, nuevo }: { h: Hallazgo; nuevo: string }) {
+  const MARGEN = 48;
+  const vistos = h.tramos.slice(0, 3);
+  return (
+    <span className="adm-cambio">
+      {vistos.map(([a, b], i) => {
+        const desde = Math.max(0, a - MARGEN);
+        const hasta = Math.min(h.antes.length, b + MARGEN);
+        const previo = h.antes.slice(desde, a).replace(/\s+/g, " ");
+        const resto = h.antes.slice(b, hasta).replace(/\s+/g, " ");
+        return (
+          <span key={i} className="adm-cambio-tramo">
+            {desde > 0 ? "…" : ""}{previo}<del>{h.antes.slice(a, b)}</del><ins>{nuevo || "∅"}</ins>{resto}{hasta < h.antes.length ? "…" : ""}
+          </span>
+        );
+      })}
+      {h.veces > vistos.length ? <small>…y {h.veces - vistos.length} más en esta misma celda.</small> : null}
+    </span>
+  );
+}
+
+/**
+ * Buscar y reemplazar en todo el catálogo. Nada cambia hasta ver la vista previa: cada celda muestra su
+ * «antes → después» y se puede excluir. Antes de publicar se revisa el Excel y se repiten las frases de
+ * control; el reemplazo queda en el historial y se deshace con un botón.
+ */
+function Reemplazar({ sesion, libro, formatos, publicar, alCambiarLibro }: { sesion: Sesion; libro: LibroCargado | null; formatos: Formatos; publicar: Publicar; alCambiarLibro(bytes: Uint8Array): Promise<void> }) {
+  const [buscar, setBuscar] = useState("");
+  const [nuevo, setNuevo] = useState("");
+  const [columna, setColumna] = useState("");
+  const [palabra, setPalabra] = useState(false);
+  const [acentos, setAcentos] = useState(false);
+  const [mayusculas, setMayusculas] = useState(false);
+  const [columnas, setColumnas] = useState<Record<"areas" | "tramites", [string, string][]> | null>(null);
+  const [hallazgos, setHallazgos] = useState<Hallazgo[] | null>(null);
+  const [fuera, setFuera] = useState<Set<string>>(new Set());
+  const [ocupado, setOcupado] = useState("");
+  const [falla, setFalla] = useState("");
+  const [errores, setErrores] = useState<Revision | null>(null);
+  const [examen, setExamen] = useState<{ antes: Examen; despues: Examen; bytes: Uint8Array; celdas: number } | null>(null);
+  const [hecho, setHecho] = useState<{ anterior: Uint8Array; resultado: Uint8Array; buscar: string; nuevo: string; celdas: number } | null>(null);
+  useEffect(() => { void cargarExcel().then((m) => setColumnas(m.COLUMNAS_DE_BUSQUEDA)); }, []);
+  // La vista previa siempre corresponde a lo que está escrito: si algo cambia, se vuelve a buscar.
+  useEffect(() => { setHallazgos(null); setFuera(new Set()); setErrores(null); setExamen(null); setFalla(""); }, [buscar, nuevo, columna, palabra, acentos, mayusculas, libro]);
+  const corto = (x: string) => (x.length > 40 ? x.slice(0, 38) + "…" : x);
+  const listo = buscar.trim().length >= 2 && buscar !== nuevo;
+  const previsualizar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!libro || !listo) return;
+    setOcupado("Buscando en todo el catálogo…"); setFalla(""); setHecho(null);
+    try {
+      const { buscarEnExcel } = await cargarExcel();
+      setHallazgos(await buscarEnExcel(libro.bytes, buscar, nuevo, { columnas: columna ? [columna] : [], palabraCompleta: palabra, acentos, mayusculas }));
+      setFuera(new Set());
+    } catch (x) { setFalla(mensajeDe(x)); } finally { setOcupado(""); }
+  };
+  const elegidos = useMemo(() => (hallazgos ?? []).filter((h) => !fuera.has(h.clave)), [hallazgos, fuera]);
+  const alternar = (k: string) => setFuera((antes) => { const n = new Set(antes); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const guardar = async (bytes: Uint8Array, celdas: number) => {
+    if (!libro) return;
+    setOcupado(sesion.gh.conLlave ? "Guardando en GitHub…" : "Preparando el archivo para subirlo…");
+    const anterior = libro.bytes;
+    await publicar([{ ruta: RUTA_EXCEL, bytes }], `Panel: reemplaza «${corto(buscar)}» por «${corto(nuevo)}» en ${celdas === 1 ? "1 celda" : celdas + " celdas"}`);
+    setHecho({ anterior, resultado: bytes, buscar, nuevo, celdas });
+    await alCambiarLibro(bytes);
+  };
+  const aplicar = async () => {
+    if (!libro || !elegidos.length) return;
+    setOcupado("Aplicando los cambios al Excel y revisándolo…"); setFalla(""); setErrores(null); setExamen(null);
+    try {
+      const { editarRenglones, revisarExcel, agruparCambios, examinar } = await cargarExcel();
+      const bytes = await editarRenglones(libro.bytes, agruparCambios(elegidos));
+      const revision = await revisarExcel(bytes, formatos);
+      if (revision.errores.length) { setErrores(revision); return; }
+      setOcupado("Repitiendo las frases de control del asistente…");
+      const [antes, despues] = [await examinar(libro.bytes), await examinar(bytes)];
+      // Si el asistente encuentra menos trámites que antes, no se publica sin que usted lo vea.
+      if (despues.aciertos < antes.aciertos || despues.porcentaje < 95) { setExamen({ antes, despues, bytes, celdas: elegidos.length }); return; }
+      await guardar(bytes, elegidos.length);
+    } catch (x) { setFalla(mensajeDe(x)); } finally { setOcupado(""); }
+  };
+  const publicarDeTodosModos = async () => {
+    if (!examen || examen.despues.porcentaje < 95) return;
+    try { await guardar(examen.bytes, examen.celdas); setExamen(null); } catch (x) { setFalla(mensajeDe(x)); } finally { setOcupado(""); }
+  };
+  const deshacer = async () => {
+    if (!hecho || !libro) return;
+    setOcupado("Regresando el catálogo a como estaba…"); setFalla("");
+    try {
+      await publicar([{ ruta: RUTA_EXCEL, bytes: hecho.anterior }], `Panel: deshace el reemplazo de «${corto(hecho.buscar)}» por «${corto(hecho.nuevo)}»`);
+      await alCambiarLibro(hecho.anterior);
+      setHecho(null);
+    } catch (x) { setFalla(mensajeDe(x)); } finally { setOcupado(""); }
+  };
+  const deAreas = (hallazgos ?? []).filter((h) => h.tabla === "areas");
+  const deTramites = (hallazgos ?? []).filter((h) => h.tabla === "tramites");
+  const propios = deTramites.filter((h) => h.campo === "domicilio_propio" || h.campo === "horario_propio").length;
+  const veces = elegidos.reduce((s, h) => s + h.veces, 0);
+  const sePuedeDeshacer = hecho && libro && libro.bytes === hecho.resultado;
+  const grupo = (titulo: string, nota: ReactNode, lista: Hallazgo[]) => (!lista.length ? null : (
+    <div className="adm-grupo-cambios">
+      <h4>{titulo} <small>{lista.length === 1 ? "1 celda" : lista.length + " celdas"}</small></h4>
+      {nota}
+      <ul className="adm-opciones adm-cambios">
+        {lista.slice(0, 400).map((h) => (
+          <li key={h.clave}><label>
+            <input type="checkbox" checked={!fuera.has(h.clave)} onChange={() => alternar(h.clave)} aria-label={`Cambiar ${h.rotulo} de ${h.titulo}`} />
+            <span>
+              <strong>{h.tabla === "tramites" ? `Trámite ${h.numero ?? "—"} · ` : ""}{h.titulo}</strong>
+              <small>{h.rotulo}{h.enArea && h.afecta ? ` · se ve en ${h.afecta === 1 ? "1 trámite" : h.afecta + " trámites"}` : ""}</small>
+              <AntesYDespues h={h} nuevo={nuevo} />
+            </span>
+          </label></li>
+        ))}
+      </ul>
+      {lista.length > 400 ? <p className="adm-nota">Se muestran las primeras 400 celdas; las demás ({lista.length - 400}) también se cambian. Para verlas, acote la búsqueda a una columna.</p> : null}
+    </div>
+  ));
+  return (
+    <Seccion titulo="Buscar y reemplazar" texto="Cambia un texto en todo el catálogo de una vez: un teléfono, el nombre de una calle, una palabra mal escrita. Primero ve la lista de lo que cambiaría; nada se publica hasta que usted lo aprueba.">
+      {!libro ? <p className="adm-nota"><i className="adm-girando" /> Leyendo el Excel del repositorio…</p> : (
+        <>
+          <form className="adm-forma adm-reemplazo" onSubmit={previsualizar}>
+            <div className="adm-dos">
+              <label>Buscar<input className="campo" value={buscar} onChange={(e) => setBuscar(e.target.value)} maxLength={200} placeholder="Texto que está hoy en el catálogo" /></label>
+              <label>Reemplazar por<input className="campo" value={nuevo} onChange={(e) => setNuevo(e.target.value)} maxLength={300} placeholder="Texto nuevo (vacío = borrar ese texto)" /></label>
+            </div>
+            <label>Dónde buscar
+              <select className="campo" value={columna} onChange={(e) => setColumna(e.target.value)}>
+                <option value="">En todas las columnas de texto (Áreas y Trámites)</option>
+                {columnas ? <optgroup label="Hoja «Áreas»">{columnas.areas.map(([c, r]) => <option key={c} value={"areas." + c}>{r}</option>)}</optgroup> : null}
+                {columnas ? <optgroup label="Hoja «Trámites»">{columnas.tramites.map(([c, r]) => <option key={c} value={"tramites." + c}>{r}</option>)}</optgroup> : null}
+              </select>
+            </label>
+            <div className="adm-casillas">
+              <label><input type="checkbox" checked={palabra} onChange={(e) => setPalabra(e.target.checked)} /> Solo la palabra completa <small>(«Av» no cambia «Avenida»)</small></label>
+              <label><input type="checkbox" checked={acentos} onChange={(e) => setAcentos(e.target.checked)} /> Distinguir acentos <small>(«tramite» no encuentra «trámite»)</small></label>
+              <label><input type="checkbox" checked={mayusculas} onChange={(e) => setMayusculas(e.target.checked)} /> Distinguir mayúsculas</label>
+            </div>
+            <div className="adm-acciones">
+              <button className="boton" type="submit" disabled={!listo || Boolean(ocupado)}><Icono nombre="buscar" tam={18} />Ver qué cambiaría</button>
+            </div>
+            {buscar.trim().length === 1 ? <p className="adm-nota">Escriba al menos dos letras para buscar.</p> : null}
+            {buscar && buscar === nuevo ? <p className="adm-nota">El texto nuevo es igual al buscado: no hay nada que cambiar.</p> : null}
+          </form>
+          {ocupado ? <Aviso tipo="info"><i className="adm-girando" /> {ocupado}</Aviso> : null}
+          {falla ? <Aviso tipo="mal">{falla}</Aviso> : null}
+          {hecho ? (
+            <Aviso tipo="bien">
+              <p>Se reemplazó «{corto(hecho.buscar)}» por «{corto(hecho.nuevo)}» en {hecho.celdas === 1 ? "1 celda" : hecho.celdas + " celdas"}. {sesion.gh.conLlave ? "Ya se está publicando." : "Falta subir el archivo a GitHub (arriba están los pasos)."}</p>
+              {sePuedeDeshacer
+                ? <div className="adm-acciones"><button className="boton boton-claro" type="button" disabled={Boolean(ocupado)} onClick={() => void deshacer()}><Icono nombre="actualizar" tam={18} />Deshacer este reemplazo</button></div>
+                : <p className="adm-nota">Después hubo otros cambios: para regresar, use «Historial» y restaure la versión anterior.</p>}
+            </Aviso>
+          ) : null}
+          {hallazgos && !hallazgos.length ? <Aviso tipo="info">No encontré «{corto(buscar)}» en {columna ? "esa columna" : "el catálogo"}{nuevo && nuevo.toLowerCase().includes(buscar.toLowerCase()) ? " (o ya dice el texto nuevo en todos lados)" : ""}. Revise cómo está escrito, o quite «Solo la palabra completa» y «Distinguir acentos».</Aviso> : null}
+          {hallazgos?.length ? (
+            <div className="adm-vista-previa" aria-live="polite">
+              <h3>Vista previa: {hallazgos.length === 1 ? "1 celda" : hallazgos.length + " celdas"} con «{corto(buscar)}»</h3>
+              {!nuevo ? <Aviso tipo="info">«Reemplazar por» está vacío: el texto encontrado <strong>se borra</strong>.</Aviso> : null}
+              {grupo("En la hoja «Áreas»", <p className="adm-nota adm-fuente"><Icono nombre="aviso" tam={16} />Este dato vive en la hoja «Áreas»: al cambiarlo aquí una sola vez se corrige en todos los trámites de esa área.{propios ? ` Además hay ${propios === 1 ? "1 trámite" : propios + " trámites"} con domicilio u horario propio (abajo).` : ""}</p>, deAreas)}
+              {grupo("En la hoja «Trámites»", null, deTramites)}
+              {errores ? <Problemas revision={errores} /> : null}
+              {examen ? (
+                <Aviso tipo={examen.despues.porcentaje < 95 ? "mal" : "info"}>
+                  <p><strong>El asistente encontraría menos trámites con este cambio:</strong> las frases de control pasan de {examen.antes.aciertos} a {examen.despues.aciertos} de {examen.despues.total} ({examen.despues.porcentaje} %).</p>
+                  <ul>{examen.despues.fallas.filter((f) => !examen.antes.fallas.some((g) => g.frase === f.frase)).slice(0, 8).map((f) => <li key={f.frase}>«{f.frase}» ya no llevaría al trámite {f.numero ?? ""} ({f.nombre}).</li>)}</ul>
+                  {examen.despues.porcentaje < 95
+                    ? <p>Con menos de 95 % la publicación se detendría sola. Excluya de la lista los nombres o palabras clave que cambian y vuelva a intentar.</p>
+                    : <div className="adm-acciones"><button className="boton boton-claro" type="button" disabled={Boolean(ocupado)} onClick={() => void publicarDeTodosModos()}>Publicar de todos modos</button><button className="boton" type="button" onClick={() => setExamen(null)}>Mejor reviso la lista</button></div>}
+                </Aviso>
+              ) : null}
+              <div className="adm-acciones adm-fijas">
+                <button className="boton" type="button" disabled={!elegidos.length || Boolean(ocupado)} onClick={() => void aplicar()}>
+                  {elegidos.length ? `Reemplazar en ${elegidos.length === 1 ? "1 celda" : elegidos.length + " celdas"}${veces > elegidos.length ? ` (${veces} veces)` : ""}` : "Nada elegido"}
+                </button>
+                <button className="boton boton-claro" type="button" onClick={() => setFuera(elegidos.length ? new Set(hallazgos.map((h) => h.clave)) : new Set())}>{elegidos.length ? "Quitar todas las marcas" : "Marcar todas"}</button>
+              </div>
+              <p className="adm-nota">Antes de publicar se revisa el Excel completo y se repiten las frases de control del asistente. El cambio queda en «Historial».</p>
+            </div>
+          ) : null}
+        </>
       )}
     </Seccion>
   );
@@ -737,7 +1046,7 @@ function Historial({ sesion, publicar, alCambiarLibro }: { sesion: Sesion; publi
     try {
       const { bytes } = await sesion.gh.leer(RUTA_EXCEL, c.sha);
       const { revisarExcel } = await cargarExcel();
-      const revision = await revisarExcel(bytes);
+      const revision = await revisarExcel(bytes, null);
       if (revision.errores.length) { setFalla("Esa versión tiene errores con las reglas actuales; descárguela, corríjala y súbala desde «Catálogo»."); return; }
       await publicar([{ ruta: RUTA_EXCEL, bytes }], `Panel: restaura el catálogo del ${c.fecha.slice(0, 10)} (${c.sha.slice(0, 7)})`);
       await alCambiarLibro(bytes);
@@ -875,10 +1184,10 @@ function AccesoSeccion({ sesion, publicar, alCambiar, alSalir }: { sesion: Sesio
 }
 
 // ================================================================================================ panel
-type Pestana = "resumen" | "catalogo" | "tramites" | "areas" | "textos" | "historial" | "acceso";
+type Pestana = "resumen" | "catalogo" | "tramites" | "areas" | "reemplazar" | "textos" | "historial" | "acceso";
 const PESTANAS: [Pestana, string, string][] = [
   ["resumen", "Resumen", "pantalla"], ["catalogo", "Catálogo (Excel)", "documento"], ["tramites", "Trámites", "lista"],
-  ["areas", "Áreas", "lugar"], ["textos", "Textos y datos", "letra"], ["historial", "Historial", "historial"], ["acceso", "Acceso", "seguridad"],
+  ["areas", "Áreas", "lugar"], ["reemplazar", "Buscar y reemplazar", "buscar"], ["textos", "Textos y datos", "letra"], ["historial", "Historial", "historial"], ["acceso", "Acceso", "seguridad"],
 ];
 
 function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir }: {
@@ -891,6 +1200,8 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
   const [pendiente, setPendiente] = useState<Pendiente | null>(inicial);
   const [avisoVisible, setAvisoVisible] = useState(aviso);
   const [vuelta, setVuelta] = useState(0);
+  // Archivos de la carpeta «formatos» del repositorio. undefined = todavía no se consulta; null = no se pudo.
+  const [formatos, setFormatos] = useState<Formatos | undefined>(undefined);
   useEffect(() => { alPendiente(Boolean(pendiente)); }, [pendiente, alPendiente]);
   // Se anota qué versión estaba publicada al preparar el cambio: cuando la página cambie de versión, ya salió.
   useEffect(() => {
@@ -902,17 +1213,31 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
   const recargar = useCallback(async () => {
     try {
       setFallaLibro("");
-      const { bytes, sha } = await sesion.gh.leer(RUTA_EXCEL);
+      const [{ bytes, sha }, lista] = await Promise.all([
+        sesion.gh.leer(RUTA_EXCEL),
+        sesion.gh.carpeta(CARPETA_FORMATOS).then((l) => new Map(l.filter((x) => !/^leeme|^readme|^\./i.test(x.nombre)).map((x) => [x.nombre, x.bytes] as [string, number]))).catch(() => null),
+      ]);
+      // Lo que está pendiente de subir también cuenta como presente.
+      const conPendientes: Formatos = lista ? new Map([...lista, ...porSubir.current]) : null;
+      setFormatos(conPendientes);
       const { revisarExcel } = await cargarExcel();
-      setLibro({ bytes, sha, revision: await revisarExcel(bytes) });
+      setLibro({ bytes, sha, revision: await revisarExcel(bytes, conPendientes) });
     } catch (x) { setFallaLibro(mensajeDe(x)); }
   }, [sesion]);
+  const porSubir = useRef(new Map<string, number>());
+  const formatosAlDia = useRef<Formatos>(null);
+  formatosAlDia.current = formatos ?? null;
+  const anotarFormato = useCallback((nombre: string, bytes: number) => {
+    porSubir.current.set(nombre, bytes);
+    setFormatos((antes) => (antes ? new Map([...antes, [nombre, bytes]]) : antes));
+  }, []);
   // Lo que se acaba de guardar (o preparar para subir) se queda como base de los siguientes cambios.
   const cambiarLibro = useCallback(async (bytes: Uint8Array) => {
     const { revisarExcel } = await cargarExcel();
-    setLibro({ bytes, sha: "", revision: await revisarExcel(bytes) });
+    const conocidos = formatosAlDia.current ? new Map([...formatosAlDia.current, ...porSubir.current]) : null;
+    setLibro({ bytes, sha: "", revision: await revisarExcel(bytes, conocidos) });
   }, []);
-  const necesitaLibro = pestana === "catalogo" || pestana === "tramites" || pestana === "areas";
+  const necesitaLibro = pestana === "catalogo" || pestana === "tramites" || pestana === "areas" || pestana === "reemplazar";
   useEffect(() => { if (necesitaLibro && !libro) void recargar(); }, [necesitaLibro, libro, recargar]);
   const publicar = useCallback<Publicar>(async (archivos, mensaje) => {
     if (sesion.gh.conLlave) {
@@ -933,6 +1258,7 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
   }, [sesion]);
   const subido = () => { if (!pendiente) return; setSiguiendo({ desde: pendiente.desde, antes: pendiente.antes, clave: Date.now() }); setPendiente(null); };
   const descartar = () => {
+    porSubir.current.clear();
     setPendiente(null);
     setLibro(null); // vuelve a leer el Excel tal como está en GitHub
     setVuelta((n) => n + 1);
@@ -951,9 +1277,10 @@ function Tablero({ sesion, aviso, inicial, alPendiente, alCambiarSesion, alSalir
         {fallaLibro && necesitaLibro ? <Aviso tipo="mal">{fallaLibro} <button type="button" className="enlace-boton" onClick={() => void recargar()}>Reintentar</button></Aviso> : null}
         <div key={vuelta}>
           {pestana === "resumen" ? <Resumen sesion={sesion} alSeguir={(commit) => setSiguiendo({ commit, clave: Date.now() })} /> : null}
-          {pestana === "catalogo" ? <Catalogo sesion={sesion} libro={libro} publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
-          {pestana === "tramites" ? <Editor sesion={sesion} libro={libro} tabla="tramites" publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
-          {pestana === "areas" ? <Editor sesion={sesion} libro={libro} tabla="areas" publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
+          {pestana === "catalogo" ? <Catalogo sesion={sesion} libro={libro} formatos={formatos ?? null} publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
+          {pestana === "tramites" ? <Editor sesion={sesion} libro={libro} tabla="tramites" formatos={formatos ?? null} alSubirFormato={anotarFormato} publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
+          {pestana === "areas" ? <Editor sesion={sesion} libro={libro} tabla="areas" formatos={formatos ?? null} alSubirFormato={anotarFormato} publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
+          {pestana === "reemplazar" ? <Reemplazar sesion={sesion} libro={libro} formatos={formatos ?? null} publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
           {pestana === "textos" ? <Textos sesion={sesion} publicar={publicar} /> : null}
           {pestana === "historial" ? <Historial sesion={sesion} publicar={publicar} alCambiarLibro={cambiarLibro} /> : null}
           {pestana === "acceso" ? <AccesoSeccion sesion={sesion} publicar={publicar} alCambiar={alCambiarSesion} alSalir={alSalir} /> : null}
