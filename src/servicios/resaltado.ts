@@ -68,7 +68,11 @@ function pintar(l: Lectura | null): void {
     ambito.setAttribute("data-lectura-activa", "");
     ambito.addEventListener("click", alTocar);
   }
-  const hallado = [...ambito.querySelectorAll<HTMLElement>(`[data-leer="${l.clave.replace(/["\\]/g, "")}"]`)].find(visible) ?? null;
+  const marcas = [...ambito.querySelectorAll<HTMLElement>(`[data-leer="${l.clave.replace(/["\\]/g, "")}"]`)];
+  // Si lo que se lee está dentro de un apartado plegado («Solo si es su caso»), se abre para que se vea.
+  const plegado = marcas.map((el) => (el.closest("summary") ? null : el.closest("details:not([open])"))).find((d): d is HTMLDetailsElement => d instanceof HTMLDetailsElement);
+  if (plegado) plegado.open = true;
+  const hallado = marcas.find(visible) ?? null;
   if (hallado !== bloque) {
     bloque?.removeAttribute("data-leyendo");
     bloque = hallado;

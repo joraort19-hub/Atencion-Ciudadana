@@ -239,6 +239,35 @@ if (formatos.size) {
   mkdirSync(destinoFormatos, { recursive: true });
   for (const nombre of formatos.keys()) copyFileSync(join(carpetaFormatos, nombre), join(destinoFormatos, nombre));
 }
+// Avenir con licencia (opcional): si el Ayuntamiento sube a la carpeta «fuentes» los archivos .woff2 o .woff de
+// su licencia web de Avenir, la página los usa en todos los equipos. Sin archivos, se usa la Avenir del equipo
+// (iPhone, iPad y Mac) o Nunito Sans. El peso se toma del nombre del archivo (Regular, Medium, Demi, Bold, Heavy…).
+const carpetaFuentes = join(raiz, "fuentes");
+const destinoFuentes = join(raiz, "src", "estilos", "fuentes", "avenir");
+rmSync(destinoFuentes, { recursive: true, force: true });
+const caras = new Map();
+if (existsSync(carpetaFuentes)) {
+  for (const nombre of readdirSync(carpetaFuentes).sort()) {
+    const n = nombre.toLowerCase();
+    if (!/avenir/.test(n) || !/\.(woff2?)$/.test(n)) continue;
+    const peso = /black|negra/.test(n) ? 900 : /heavy|pesada/.test(n) ? 800 : /demi|semi/.test(n) ? 600 : /bold|negrita/.test(n) ? 700
+      : /medium|media/.test(n) ? 500 : /ultralight|ultra.?ligera/.test(n) ? 200 : /light|ligera/.test(n) ? 300 : 400;
+    const estilo = /italic|oblique|cursiva/.test(n) ? "italic" : "normal";
+    const tipo = n.endsWith(".woff2") ? "woff2" : "woff";
+    const clave = `${peso}-${estilo}`;
+    if (caras.has(clave) && caras.get(clave).tipo === "woff2") continue; // si hay las dos, manda la .woff2
+    caras.set(clave, { nombre, peso, estilo, tipo, archivo: `avenir-${clave}.${tipo}` });
+  }
+}
+if (caras.size) mkdirSync(destinoFuentes, { recursive: true });
+const reglasAvenir = [...caras.values()].map((c) => {
+  copyFileSync(join(carpetaFuentes, c.nombre), join(destinoFuentes, c.archivo));
+  return `@font-face { font-family: "Avenir Licenciada"; font-style: ${c.estilo}; font-weight: ${c.peso}; font-display: swap; src: url("./fuentes/avenir/${c.archivo}") format("${c.tipo}"); }`;
+});
+writeFileSync(join(raiz, "src", "estilos", "avenir-licenciada.css"),
+  "/* Archivo generado por herramientas/preparar.mjs a partir de la carpeta «fuentes». No se edita a mano. */\n" + reglasAvenir.join("\n") + "\n");
+if (caras.size) console.log(`Avenir con licencia: ${caras.size} ${caras.size === 1 ? "archivo" : "archivos"} (${[...caras.values()].map((c) => c.peso + (c.estilo === "italic" ? " cursiva" : "")).join(", ")}).`);
+
 writeFileSync(join(destino, "catalogo.json"), textoCatalogo);
 writeFileSync(join(destino, "contenido.json"), textoContenido);
 writeFileSync(join(destino, "cambios.json"), JSON.stringify(cambios));

@@ -1,5 +1,6 @@
 /** Arranque: rutas, datos, glosario, tema, letra y fondo decorativo.
  *  CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA. */
+import "./estilos/avenir-licenciada.css";
 import "./estilos/base.css";
 import "./estilos/paisaje.css";
 import "./estilos/marca.css";

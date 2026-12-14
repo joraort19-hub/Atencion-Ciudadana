@@ -1,7 +1,8 @@
 // CREADO POR JOSE RAUL ORTEGA VALLE, TODA AUTORIA DESDE CERO PERTENECE A SU PERSONA
-/* Atención Ciudadana — fondo decorativo con sol,
-   mar y el acantilado de La Quebrada de Acapulco, sobre la textura de patrón del manual
-   de identidad gráfica (el emblema de Acapulco lo pone css/identidad.css).
+/* Atención Ciudadana — la bahía de la cabecera de la portada: sol, mar y el acantilado de
+   La Quebrada de Acapulco. Solo aparece en la bienvenida de la vista ciudadana (en la computadora,
+   el celular y la tableta), a lo ancho de la columna y bajo la barra; las pantallas de trabajo
+   quedan limpias.
 
    El fondo es solo decoración y está hecho para no estorbar:
    - vive detrás de todo, no recibe clics ni foco y los lectores de pantalla lo ignoran;
@@ -381,32 +382,21 @@
     let anterior = 0;
     let cuadro = null;
 
-    /** En ventanilla el fondo ocupa el área de la ficha; en las demás pantallas, toda la ventana. */
+    /** La bahía vive solo en la cabecera de la portada (la bienvenida de la vista ciudadana), en todas las
+        pantallas: ocupa lo ancho de la columna, bajo la barra. En las pantallas de trabajo (la charla, la
+        ventanilla, el estado y los cambios) no se muestra: esas áreas quedan limpias. */
     function medir() {
-      const area = document.getElementById("ficha-marco");
       let izquierda = 0;
-      let nuevoAncho = window.innerWidth;
-      if (area && document.getElementById("mesa")) {
-        const caja = area.getBoundingClientRect();
-        const enColumna = caja.width > 0 && caja.width < window.innerWidth - 40 && !document.getElementById("mesa").hidden;
-        if (enColumna) {
-          izquierda = caja.left;
-          nuevoAncho = caja.width;
-        } else if (window.innerWidth <= 900) {
-          nuevoAncho = 0; // en pantallas chicas la búsqueda ocupa todo: no hay dónde mostrarlo
-        }
-      }
+      let nuevoAncho = 0;
+      const columna = document.querySelector(".publico.en-portada");
       const panel = document.getElementById("panel");
-      if (panel && !panel.hidden) nuevoAncho = 0; // el panel de administración lo tapa: no se anima en balde
-      if (document.body.classList.contains("con-contenido")) nuevoAncho = 0; // pantalla espejo con una ficha: la ficha manda
-      const columna = document.querySelector(".publico");
-      // La columna de la vista ciudadana ocupa todo lo ancho (celular o tableta en vertical).
-      const tapado = Boolean(columna) && window.innerWidth - columna.getBoundingClientRect().width < 120;
-      const enPortada = Boolean(document.querySelector(".publico.en-portada"));
-      if (tapado && !enPortada) nuevoAncho = 0; // la charla ocupa todo: no se anima en balde
+      if (columna && !(panel && !panel.hidden)) {
+        const caja = columna.getBoundingClientRect();
+        izquierda = Math.max(0, caja.left);
+        nuevoAncho = Math.min(caja.width, window.innerWidth - izquierda);
+      }
       visible = nuevoAncho >= 280;
-      // En la portada de esas pantallas la bahía se asoma arriba, como foto de portada.
-      arriba = visible && tapado && enPortada;
+      arriba = visible;
       document.documentElement.classList.toggle("escena-arriba", arriba);
       fondo.classList.toggle("en-celular", arriba);
       const barra = arriba ? document.querySelector(".barra") : null;

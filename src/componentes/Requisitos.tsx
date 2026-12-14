@@ -70,6 +70,8 @@ export function ListaDeRequisitos({ tramite: t, casillas, glosar, alAbrirTramite
   const caso = useMemo(() => soloSiEsSuCaso(t) as Set<number>, [t]);
   const [destinos, setDestinos] = useState<Map<number, Tramite>>(new Map());
   const [mini, setMini] = useState<Tramite | null>(null);
+  // «Solo si es su caso»: abierto en la ventanilla (ahí se marca lo que trae la persona), plegado en la vista ciudadana.
+  const [casoAbierto, setCasoAbierto] = useState(Boolean(casillas));
 
   // Los trámites que se piden como requisito: su nombre para el enlace y sus datos para la ficha breve.
   const numeros = [...new Set(enlaces.values())].sort((a, b) => a - b).join(",");
@@ -131,8 +133,14 @@ export function ListaDeRequisitos({ tramite: t, casillas, glosar, alAbrirTramite
       <>
         <p className="req-grupo" data-leer="req-grupo-siempre"><Icono nombre="lista" tam={16} />Lo que lleva siempre</p>
         {filas.filter((f) => !caso.has(f.posicion)).map(fila)}
-        <p className="req-grupo req-grupo-caso" data-leer="req-grupo-caso"><Icono nombre="aviso" tam={16} />Solo si es su caso</p>
-        {filas.filter((f) => caso.has(f.posicion)).map(fila)}
+        {/* Lo que no lleva toda la gente va plegado en la vista ciudadana (un toque lo abre); en la ventanilla,
+            abierto, porque ahí se marca lo que trae cada persona. Al leerlo en voz alta se abre solo. */}
+        <details className="req-caso" open={casoAbierto} onToggle={(e) => setCasoAbierto(e.currentTarget.open)}>
+          <summary className="req-grupo req-grupo-caso" data-leer="req-grupo-caso">
+            <Icono nombre="aviso" tam={16} />Solo si es su caso<span className="req-caso-cuenta"> ({filas.filter((f) => caso.has(f.posicion)).length})</span>
+          </summary>
+          {filas.filter((f) => caso.has(f.posicion)).map(fila)}
+        </details>
         {sueltos.map((p) => suelto(p.suelto, p.i))}
       </>
     );

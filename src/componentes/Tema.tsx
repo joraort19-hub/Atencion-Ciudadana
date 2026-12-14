@@ -18,7 +18,7 @@ export const TEMAS: { modo: Modo; nombre: string; nota: string }[] = [
   { modo: "gala", nombre: "Gala", nota: "Negro guinda y oro" },
 ];
 const MODOS = TEMAS.map((t) => t.modo);
-const COLOR_BARRA: Record<string, string> = { claro: "#9f2241", atardecer: "#8d1f3a", cristal: "#9f2241", oscuro: "#3d1320", gala: "#12060b", contraste: "#4a1223" };
+const COLOR_BARRA: Record<string, string> = { claro: "#ffffff", atardecer: "#fffbf6", cristal: "#f4ede5", oscuro: "#34101b", gala: "#1d0b12", contraste: "#ffffff" };
 
 function leer(): { modo: Modo; contraste: boolean } {
   try {
@@ -41,7 +41,7 @@ function aplicar(modo: Modo, contraste: boolean): void {
     document.documentElement.dataset.tema = tema;
     document.dispatchEvent(new Event("ac:tema"));
   }
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", COLOR_BARRA[tema] ?? "#9f2241"));
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", COLOR_BARRA[tema] ?? "#ffffff"));
 }
 
 /** Se llama antes de pintar, para que la pantalla no parpadee. */

@@ -156,7 +156,6 @@
   }
 }
 
-
 /* Estrellas: solo se ven con el tema oscuro (ver tema.css). */
 .paisaje-estrellas {
   display: none;
@@ -768,6 +767,8 @@
 /* Celular y tableta en vertical, en la portada: la bahía se asoma arriba, como foto de portada,
    y el emblema del asistente queda montado sobre el horizonte. */
 html.escena-arriba { --escena: clamp(150px, 27vh, 300px); }
+/* En la computadora la bahía es una franja más baja: la búsqueda y lo más consultado quedan a la vista sin bajar. */
+@media (min-width: 901px) { html.escena-arriba { --escena: clamp(108px, 15vh, 170px); } }
 .paisaje.en-celular { bottom: auto; height: var(--escena); --mar: clamp(54px, 8.5vh, 100px); }
 .paisaje.en-celular .paisaje-quebrada { top: 6%; }
 .paisaje.en-celular .paisaje-cerros { width: 100%; }

@@ -84,6 +84,8 @@ export function imprimirSolo(elemento: Element | null | undefined): void {
   const caja = document.createElement("div");
   caja.id = "ac-impresion";
   caja.appendChild(elemento.cloneNode(true));
+  // En papel no hay nada que tocar: lo plegado («Solo si es su caso») sale abierto.
+  caja.querySelectorAll("details.req-caso").forEach((d) => d.setAttribute("open", ""));
   document.body.appendChild(caja);
   const raiz = document.documentElement;
   raiz.classList.add("imprimiendo-uno");
