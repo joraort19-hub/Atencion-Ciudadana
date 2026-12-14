@@ -553,6 +553,20 @@ html[data-tema="contraste"] .rostro { background: #fff; box-shadow: 0 0 0 2px #0
 }
 .boton-inicio { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--linea); border-radius: 50%; background: var(--papel); color: var(--acento); cursor: pointer; }
 .boton-inicio:hover { border-color: var(--acento); }
+/* Frases para afinar una búsqueda amplia: van todas a la vista (en varios renglones), no en un renglón que se desliza. */
+.pagina-ciudadano .afinar .atajos { flex-wrap: wrap; overflow: visible; padding-bottom: 2px; scroll-snap-type: none; }
+.pagina-ciudadano .afinar .atajo { flex: 0 1 auto; max-width: 100%; height: auto; min-height: 44px; padding-block: 9px; line-height: 1.25; white-space: normal; text-align: left; }
+/* Flecha «Atrás» del chat. Al presionarla, la flecha sube un poco y debajo aparece la palabra «Atrás». */
+.boton-atras { position: relative; overflow: hidden; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.boton-atras .icono { transition: transform 0.16s ease; }
+.boton-atras-rotulo {
+  position: absolute; left: 0; right: 0; bottom: 6px; font-size: 10px; font-weight: 800; line-height: 1; text-align: center;
+  opacity: 0; transform: translateY(5px); transition: opacity 0.14s ease, transform 0.14s ease; pointer-events: none;
+}
+.boton-atras.pulsado, .boton-atras:active { border-color: var(--acento); }
+.boton-atras.pulsado .icono, .boton-atras:active .icono { transform: translateY(-6px) scale(0.84); }
+.boton-atras.pulsado .boton-atras-rotulo, .boton-atras:active .boton-atras-rotulo { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .boton-atras .icono, .boton-atras-rotulo { transition: none; } }
 
 /* ---- modo quiosco (propuesta 30) */
 .modo-quiosco .publico { max-width: 1040px; }

@@ -28,6 +28,12 @@ export interface Respuesta {
   tipo: string; texto: string; aviso: { titulo: string; texto: string } | null; guia: Guia | null; tramite: Tramite | null; opciones: Opcion[];
   relacionados: Opcion[]; sugerencias: string[]; consulta_id: number | null; contexto_tramite_id: number | null;
   aspectos: { titulo: string; texto: string }[]; area: AreaRespuesta | null;
+  /** Lo que el asistente entendió cuando corrigió una falta de ortografía («hacta» → «acta»). */
+  corregido?: string;
+  /** Búsqueda muy amplia («permiso»): frases para afinarla, cuántos trámites abarca y la palabra que se buscó. */
+  afinar?: string[]; total_parecidos?: number; palabra?: string;
+  /** Datos que se preguntaron («¿cuánto cuesta…?») y quedan por contestar cuando la persona elija el trámite. */
+  pendientes?: string[];
 }
 export interface AreaRespuesta {
   nombre: string; secretaria: string; tramites: Opcion[];

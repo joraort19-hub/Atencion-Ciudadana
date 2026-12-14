@@ -3,10 +3,10 @@
  * El catálogo ya cargado en la página: hace lo que en la versión 2.1 hacía la API
  * (servicios/catalogo.ts y servicios/ficha.ts), pero dentro del navegador y sin servidor.
  *
- * La lógica del buscador y del asistente (asistente.js) y la ficha en PDF (fichaPdf.js) se conservan
- * idénticas a la 2.1: pruebas/motor.test.mjs las compara contra miles de respuestas reales.
+ * La ficha en PDF (fichaPdf.js) se conserva idéntica a la 2.1 y el asistente (asistente.js) contesta lo que
+ * quedó revisado en la 2.1.0-light.4: pruebas/motor.test.mjs compara ambas cosas contra miles de respuestas.
  */
-import { Asistente, normalizar, sinAcentos } from "./asistente.js";
+import { Asistente, distancia, normalizar, sinAcentos } from "./asistente.js";
 
 const enUnRenglon = (texto) => String(texto ?? "").split(/\s+/).filter(Boolean).join(" ");
 const numerosDe = (texto) => (String(texto ?? "").match(/\d+/g) ?? []).map(Number);
@@ -89,28 +89,6 @@ export function leerPrechequeo(crudo, porNumero) {
   return { codigo, tramite_id: t.id, numero: t.numero, marcados, total, cambio: false };
 }
 
-// ------------------------------------------------------------------------------------- «¿Quiso decir…?»
-/** Distancia de edición (con transposición) acotada: deja de contar al pasar de `tope`. */
-function distancia(a, b, tope) {
-  if (Math.abs(a.length - b.length) > tope) return tope + 1;
-  const filas = [];
-  for (let i = 0; i <= a.length; i++) filas.push([i]);
-  for (let j = 1; j <= b.length; j++) filas[0][j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    let menor = Infinity;
-    for (let j = 1; j <= b.length; j++) {
-      const costo = a[i - 1] === b[j - 1] ? 0 : 1;
-      let v = Math.min(filas[i - 1][j] + 1, filas[i][j - 1] + 1, filas[i - 1][j - 1] + costo);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, filas[i - 2][j - 2] + 1);
-      filas[i][j] = v;
-      if (v < menor) menor = v;
-    }
-    if (menor > tope) return tope + 1;
-  }
-  return filas[a.length][b.length];
-}
-const VACIAS = new Set("a al de del el la las los en y o para por con mi mis su sus un una que se me quiero necesito como donde cuanto".split(" "));
-
 // ------------------------------------------------------------------------------------- catálogo
 /**
  * Arma el catálogo en memoria a partir de lo que descargó la página (public/datos/catalogo.json).
@@ -154,19 +132,6 @@ export function crearCatalogo(fuente, anio = new Date().getFullYear()) {
   });
   const asistente = new Asistente(datos);
   const lista = tramites.map((t) => ({ ...resumen(t), secretaria: t.secretaria, presencial: String(t.presencial ?? ""), digital: String(t.digital ?? ""), costo_resumen: t.costo.slice(0, 80) }));
-
-  // Vocabulario para «¿Quiso decir…?»: palabras de los nombres, nombres comunes, palabras clave y sinónimos.
-  const vocabulario = new Map();
-  const anotarPalabras = (texto, peso) => {
-    for (const p of normalizar(texto).split(" ")) {
-      if (p.length < 4 || VACIAS.has(p) || /^\d+$/.test(p)) continue;
-      vocabulario.set(p, (vocabulario.get(p) ?? 0) + peso);
-    }
-  };
-  for (const t of tramites) { anotarPalabras(t.nombre, 3); anotarPalabras(t.nombre_ciudadano, 3); anotarPalabras(t.palabras_clave, 2); }
-  for (const s of fuente.sinonimos) { anotarPalabras(s.termino, 2); anotarPalabras(s.equivalentes, 1); }
-  for (const g of fuente.guias) anotarPalabras(g.titulo, 2);
-  for (const a of areas) anotarPalabras(a.nombre, 1);
 
   const servicio = {
     total: tramites.length,
@@ -217,19 +182,24 @@ export function crearCatalogo(fuente, anio = new Date().getFullYear()) {
       r.consulta_id = null;
       return r;
     },
-    /** Palabras parecidas a las que no se encontraron (propuesta 26). Devuelve frases corregidas. */
+    /**
+     * «¿Quiso decir…?» (propuesta 26). Las faltas claras ya las corrige el asistente al buscar; aquí se proponen
+     * las dudosas (palabras cortas o poco frecuentes), y solo si la frase propuesta sí encuentra algo.
+     * Una palabra que existe («queda», «buenos», «entiendo») nunca se propone cambiar.
+     */
     quisoDecir(texto) {
-      const palabras = normalizar(texto).split(" ").filter(Boolean);
+      const indice = asistente.indice;
+      const palabras = indice.corregir(texto).visible.split(" ").filter(Boolean);
       if (!palabras.length || palabras.length > 8) return [];
       let cambio = false;
-      const corregidas = palabras.map((p) => {
-        if (p.length < 4 || VACIAS.has(p) || vocabulario.has(p)) return p;
+      const propuestas = palabras.map((p) => {
+        if (p.length < 4 || /\d/.test(p) || indice.conocida(p)) return p;
         const tope = p.length >= 8 ? 2 : 1;
         let mejor = null;
         let mejorDist = tope + 1;
         let mejorPeso = 0;
-        for (const [v, peso] of vocabulario) {
-          if (Math.abs(v.length - p.length) > tope || v[0] !== p[0] && distancia(v.slice(0, 2), p.slice(0, 2), 1) > 1) continue;
+        for (const [v, peso] of indice.destinos) {
+          if (Math.abs(v.length - p.length) > tope || (v[0] !== p[0] && distancia(v.slice(0, 2), p.slice(0, 2), 1) > 1)) continue;
           const d = distancia(p, v, tope);
           if (d > tope) continue;
           if (d < mejorDist || (d === mejorDist && peso > mejorPeso)) { mejor = v; mejorDist = d; mejorPeso = peso; }
@@ -238,7 +208,7 @@ export function crearCatalogo(fuente, anio = new Date().getFullYear()) {
         return p;
       });
       if (!cambio) return [];
-      const frase = corregidas.join(" ");
+      const frase = propuestas.join(" ");
       const r = asistente.responder(frase, null, "prueba", "", null);
       return r.tipo === "sin_resultado" || r.tipo === "mensaje" ? [] : [frase];
     },

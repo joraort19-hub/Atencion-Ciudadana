@@ -15,7 +15,7 @@ import {
 } from "../servicios/trato";
 import { crearPdfDeFicha, motor, type FiltroExplorar, type TramiteExplorado } from "../servicios/motor";
 import { enlaceDeTramite, entregarArchivo } from "../utiles/formato";
-import { TextoRico, nombreEnLinea, partirNombre, requisitosNumerados } from "../utiles/texto";
+import { nombreEnLinea, partirNombre, requisitosNumerados } from "../utiles/texto";
 import { Icono, categoriaDe } from "./Iconos";
 
 // ------------------------------------------------------------------------------------- piezas que se descargan al usarse
@@ -603,52 +603,9 @@ export function Atajos({ frases, alDecir }: { frases: string[]; alDecir(frase: s
   return <div className="atajos">{frases.map((f) => <button key={f} className="atajo" type="button" onClick={() => alDecir(f)}>{f}</button>)}</div>;
 }
 
-// ------------------------------------------------------------------ turno de atención y aviso de emergencia
-/** Una respuesta del asistente en la mesa de atención (ventanilla). */
-
-export interface Turno { clave: number; pregunta: string; respuesta: Respuesta | null; error: string }
+// ------------------------------------------------------------------ aviso de emergencia
 export function AvisoDeEmergencia({ aviso }: { aviso: Respuesta["aviso"] }) {
   return aviso ? <div className="aviso-emergencia" role="alert"><p className="aviso-titulo">{aviso.titulo}</p><p>{aviso.texto}</p></div> : null;
-}
-
-interface Propiedades { turno: Turno; actual: number | null; alElegir(id: number, consulta: number | null): void; alAbrirGuia(id: number): void; alDecir(frase: string): void }
-
-export function TurnoDeAtencion({ turno, actual, alElegir, alAbrirGuia, alDecir }: Propiedades) {
-  const r = turno.respuesta;
-  if (!r) return <article className="turno">{turno.pregunta ? <p className="turno-pregunta">{turno.pregunta}</p> : null}<p>{turno.error}</p></article>;
-  const elegir = (id: number) => alElegir(id, null);
-  return (
-    <article className="turno">
-      {turno.pregunta ? <p className="turno-pregunta">{turno.pregunta}</p> : null}
-      <AvisoDeEmergencia aviso={r.aviso} />
-      {r.texto ? <p>{r.texto}</p> : null}
-      {r.tipo === "tramite" && r.tramite ? (
-        <>
-          {r.aspectos.map((a) => <div key={a.titulo} className="dato"><h4>{a.titulo}</h4><div className="texto-rico"><TextoRico texto={a.texto} /></div></div>)}
-          <Opciones lista={[r.tramite]} actual={actual} alElegir={elegir} />
-          {r.relacionados.length ? <><p className="titulo-menor">También puede ser</p><Opciones lista={r.relacionados} alElegir={elegir} /></> : null}
-        </>
-      ) : r.tipo === "guia" && r.guia ? (
-        <>
-          <button className="opcion opcion-guia" type="button" onClick={() => alAbrirGuia(r.guia!.id)}>
-            <span className="opcion-numero">Guía</span><span className="opcion-nombre">{r.guia.titulo}</span><span className="opcion-area">{r.guia.pasos.length} pasos, en el panel de la derecha</span>
-          </button>
-          {r.opciones.length ? <><p className="titulo-menor">Trámites que coinciden con lo que escribiste</p><Opciones lista={r.opciones} alElegir={elegir} /></> : null}
-        </>
-      ) : r.tipo === "area" && r.area ? (
-        <>
-          <p className="titulo-menor">Domicilio, horario y trámites en el panel de la derecha.</p>
-          {r.relacionados.length ? <><p className="titulo-menor">Trámites con ese nombre en otras áreas</p><Opciones lista={r.relacionados} alElegir={elegir} /></> : null}
-        </>
-      ) : r.opciones.length ? (
-        <>
-          {r.tipo === "orientacion" ? <p className="titulo-menor">Trámites municipales parecidos</p> : null}
-          <Opciones lista={r.opciones} actual={actual} alElegir={elegir} />
-        </>
-      ) : null}
-      {r.tipo === "mensaje" ? null : <Atajos frases={r.sugerencias} alDecir={alDecir} />}
-    </article>
-  );
 }
 
 // ------------------------------------------------------------------ código QR

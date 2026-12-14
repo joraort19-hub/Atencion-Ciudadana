@@ -116,6 +116,34 @@ const contenido = {
   frecuentes: leerJSON("contenido/frecuentes.json"),
   privacidad: leerJSON("contenido/privacidad.json"),
 };
+// Frases que el asistente necesita y que un textos.json anterior (o uno restaurado desde el panel) podría no traer:
+// se completan aquí, al preparar los datos, para que la página no tenga que cargar frases de respaldo.
+const FRASES_DE_FABRICA = {
+  ciudadano: {
+    corregido: "Entendí «{corregido}».",
+    afinar: "Hay {total} trámites que tienen que ver con «{palabra}». Para darle el correcto, dígame cuál necesita; por ejemplo:",
+    elija: "O elija uno de estos:",
+    sin_resultado_largo: "Disculpe, no encontré un trámite municipal para lo que me cuenta. ¿Me lo podría decir en pocas palabras? Por ejemplo, «acta de nacimiento» o «permiso para construir».",
+    sin_resultado_otra_vez: "Sigo sin encontrar un trámite municipal para eso; puede que no sea del Ayuntamiento o que yo no lo esté entendiendo. Puede revisar la lista completa de trámites o pedir que le atienda una persona.",
+    lista: "Con gusto. Aquí tiene la lista completa; puede filtrarla por dependencia, por costo o por si se hace en línea.",
+    hora: "Son las {hora}, según el reloj de este equipo. ¿Qué trámite o servicio necesita?",
+    fecha: "Hoy es {fecha}. ¿Qué trámite o servicio necesita?",
+    como_esta: "Muy bien, gracias por preguntar. Aquí estoy para ayudarle: ¿qué trámite o servicio necesita?",
+  },
+  ventanilla: {
+    corregido: "Busqué «{corregido}».",
+    afinar: "Hay {total} trámites de «{palabra}». Afina la búsqueda; por ejemplo:",
+    elija: "O elige de esta lista:",
+    sin_resultado_largo: "No encontré un trámite municipal para eso. Prueba con pocas palabras: lo que la persona quiere lograr.",
+  },
+};
+for (const vista of Object.keys(FRASES_DE_FABRICA)) {
+  contenido.textos[vista] = { ...FRASES_DE_FABRICA[vista], ...(contenido.textos[vista] ?? {}) };
+  for (const [clave, frase] of Object.entries(FRASES_DE_FABRICA[vista])) {
+    const puesta = contenido.textos[vista][clave];
+    if (!(typeof puesta === "string" ? puesta.trim() : Array.isArray(puesta) && puesta.length)) contenido.textos[vista][clave] = frase;
+  }
+}
 for (const f of contenido.frecuentes.ventanilla ?? []) {
   if (!servicio.tramitePorNumero(f.numero)) {
     const texto = `El trámite ${f.numero} de «ventanilla» no existe o no está publicado; no se mostrará.`;

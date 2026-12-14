@@ -9,7 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Ficha, Hoja, Pictograma } from "../componentes/Ficha";
 import { Icono } from "../componentes/Iconos";
 import { Cargando, Encabezado, Novedad, PieInstitucional, useEntradaInstalar, type EnlaceMenu } from "../componentes/Marco";
-import { AvisoDeEmergencia, BotonLetraGrande, Compartir, Dialogo, Explorador, Microfono, Opciones, OpcionesConIcono, PasosDeGuia, TurnoDeAtencion, useReporte, type Turno } from "../componentes/Piezas";
+import { AvisoDeEmergencia, BotonLetraGrande, Compartir, Dialogo, Explorador, Microfono, Opciones, OpcionesConIcono, PasosDeGuia, useReporte } from "../componentes/Piezas";
+import { TurnoDeAtencion, type Turno } from "../componentes/Turno";
 import type { AreaRespuesta, Guia, Opcion, Respuesta, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
 import { marcarDesdeVentanilla, olvidarVentanilla, useFavoritos, useHistorial, useLetraGrande } from "../servicios/local";

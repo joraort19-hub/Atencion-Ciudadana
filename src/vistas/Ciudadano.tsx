@@ -15,7 +15,7 @@ import type { Baja, Opcion, Tramite } from "../modelos/tipos";
 import { useDatos } from "../servicios/datos";
 import { borrarCharla, guardarCharla, leerCharla, olvidarVentanilla, useCarpeta, useRecientes, vieneDeVentanilla, type Recordado } from "../servicios/local";
 import { motor, type Codigo, type RespuestaMotor } from "../servicios/motor";
-import { conTrato, detenerVoz, elegir, guionDeFicha, hayVoz, leerAjustesVoz, leerEnVoz, leerGuion, llenar, momentoDelDia, nombreAmable, respuestaPropia, textoDeFicha, textoDeGuion, type Segmento } from "../servicios/trato";
+import { VER_TODOS, conTrato, detenerVoz, elegir, guionDeFicha, hayVoz, leerAjustesVoz, leerEnVoz, leerGuion, llenar, momentoDelDia, nombreAmable, plano, respuestaPropia, textoDeFicha, textoDeGuion, type Segmento } from "../servicios/trato";
 import { costoBreve, imprimirSolo } from "../utiles/formato";
 import { HOJAS, TextoRico, breve, enlaceSeguro, esRequisito, partirNombre, requisitosNumerados, useHojas } from "../utiles/texto";
 
@@ -36,7 +36,7 @@ type Parte = "requisitos" | "costo" | "donde" | "ficha";
 type Contenido =
   | { de: "persona"; texto: string }
   | { de: "asistente"; texto: string; atajos?: string[]; enlace?: { texto: string; url: string } }
-  | { de: "asistente"; respuesta: RespuestaMotor }
+  | { de: "asistente"; respuesta: RespuestaMotor; enlace?: { texto: string; url: string } }
   | { de: "asistente"; parte: Parte; tramite: Tramite; volver?: { clave: number; nombre: string } }
   | { de: "asistente"; baja: Baja }
   | { de: "asistente"; tarjeta: Tramite }
@@ -45,6 +45,14 @@ type Contenido =
   | { de: "asistente"; escribiendo: true };
 type Turno = Contenido & { clave: number; hora: number };
 const TITULOS: Record<Parte, string> = { requisitos: "Requisitos", costo: "Costo", donde: "Dónde y horario", ficha: "Ficha completa" };
+/** Cómo se le repite al motor el dato que la persona preguntó, una vez que eligió el trámite. */
+const PREGUNTA_DE: Record<string, string> = {
+  requisitos: "requisitos", costo: "costo", lugar: "donde", tiempo: "cuanto tarda", vigencia: "vigencia", contacto: "telefono",
+  modalidad: "en linea", fundamento: "fundamento", documento: "que me dan", cita: "cita",
+};
+/** Atajos que se ofrecen cuando no se encontró nada: son acciones, no ejemplos al azar. */
+const ATAJO_TODOS = "Ver todos los trámites";
+const ATAJO_PERSONA = "Quiero hablar con una persona";
 
 /** Lo que dice un turno del asistente, para leerlo en voz alta. */
 function textoDeTurno(turno: Turno): string {
@@ -76,6 +84,7 @@ function textoDeTurno(turno: Turno): string {
   } else if (r.tipo === "area" && r.area) {
     r.area.areas.forEach((a) => partes.push([a.area + ".", a.domicilio ? `Domicilio: ${a.domicilio}.` : "", a.horario ? `Horario: ${a.horario}.` : ""].filter(Boolean).join(" ")));
   }
+  if (r.afinar?.length) partes.push(r.afinar.join("; ") + ".");
   if (r.opciones.length && r.tipo !== "tramite") partes.push("Opciones: " + r.opciones.slice(0, 6).map((o) => partirNombre(o.nombre).titulo).join("; ") + ".");
   return partes.join("\n");
 }
@@ -167,6 +176,10 @@ export function Ciudadano() {
   const carpeta = useCarpeta();
   const [verCarpeta, setVerCarpeta] = useState(false);
   const arranque = useRef(false);
+  // Lo que la persona preguntó de un trámite que todavía no elige («¿cuánto cuesta la licencia…?» → «¿cuál de estas?»).
+  const pendiente = useRef<{ ids: number[]; frase: string } | null>(null);
+  // Cuántas veces seguidas no se encontró nada: a la segunda se ofrece otra forma de ayuda.
+  const sinSuerte = useRef(0);
   const textos = contenido?.textos ?? {};
   const t = textos.ciudadano ?? {};
   const portada = turnos.length === 0;
@@ -209,12 +222,20 @@ export function Ciudadano() {
     if (ultimo && turnos.length > 1) ultimo.scrollIntoView({ block: turnos[turnos.length - 1]!.de === "persona" ? "end" : "start", behavior: document.documentElement.classList.contains("equipo-modesto") ? "auto" : "smooth" });
   }, [turnos]);
 
-  const decir = useCallback(async (frase: string, mostrar = true) => {
+  const decir = useCallback(async (frase: string, mostrar = true, sobre: number | null = null) => {
     const limpio = frase.trim();
     if (!limpio || esperando || !contenido) return;
     detenerVoz();
     setTexto("");
     if (mostrar) agregar({ de: "persona", texto: limpio });
+    // Pidió la lista completa: se abre el explorador (con filtros por dependencia, costo y modalidad).
+    if (sobre == null && VER_TODOS.test(plano(limpio))) {
+      pendiente.current = null;
+      agregar({ de: "asistente", texto: elegir(t.lista, true) || "Aquí tiene la lista completa." });
+      setExplorar(true);
+      return;
+    }
+    pendiente.current = null;
     setEsperando(true);
     // Un instante de «escribiendo…», como lo haría una persona: un poco más largo si la respuesta es
     // larga, pero nunca más de un segundo y fracción (la búsqueda en sí tarda milésimas).
@@ -246,10 +267,25 @@ export function Ciudadano() {
         agregar({ de: "asistente", texto: propia.texto, atajos: propia.atajos, enlace: propia.enlace });
         return;
       }
-      const r = await motor.preguntar(pregunta, contexto, "ciudadano");
+      const r = await motor.preguntar(pregunta, sobre ?? contexto, "ciudadano");
       const conFrase = conTrato(r, pregunta, textos, "ciudadano", salud?.tramites ?? 0) as RespuestaMotor;
+      let enlace: { texto: string; url: string } | undefined;
+      if (r.tipo === "sin_resultado") {
+        // No se encontró: en vez de ejemplos al azar se ofrecen dos salidas útiles. A la segunda vez seguida,
+        // se dice con franqueza y se ofrece la atención de una persona.
+        sinSuerte.current += 1;
+        conFrase.sugerencias = [ATAJO_TODOS, ATAJO_PERSONA];
+        if (sinSuerte.current >= 2) {
+          conFrase.texto = elegir(t.sin_resultado_otra_vez, true) || conFrase.texto;
+          if (salud?.whatsapp) enlace = { texto: "Escribir por WhatsApp", url: salud.whatsapp.enlace };
+        }
+      } else if (r.tipo !== "mensaje") sinSuerte.current = 0;
+      // Preguntó un dato y hay varios trámites posibles: al elegir uno, se le contesta ese dato.
+      if (r.tipo === "opciones" && r.pendientes?.length) {
+        pendiente.current = { ids: r.opciones.map((o) => o.id), frase: r.pendientes.map((a) => PREGUNTA_DE[a] ?? "").filter(Boolean).join(" y ") };
+      }
       await pausa(conFrase.texto ?? "");
-      agregar({ de: "asistente", respuesta: { ...conFrase, quiso_decir: r.quiso_decir } });
+      agregar({ de: "asistente", respuesta: { ...conFrase, quiso_decir: r.quiso_decir }, enlace });
       if (r.tipo === "tramite") recordar(r.tramite);
       setContexto(r.contexto_tramite_id);
     } catch (falla) { agregar({ de: "asistente", texto: falla instanceof Error ? falla.message : "Ocurrió un error inesperado." }); } finally { setEsperando(false); }
@@ -259,6 +295,10 @@ export function Ciudadano() {
   const abrir = useCallback(async (o: Pick<Opcion, "id" | "numero" | "nombre">) => {
     setExplorar(false);
     agregar({ de: "persona", texto: partirNombre(o.nombre).titulo });
+    // Venía preguntando un dato («¿cuánto cuesta…?»): ya con el trámite elegido, se le contesta ese dato.
+    const porContestar = pendiente.current;
+    if (porContestar?.frase && porContestar.ids.includes(o.id)) { await decir(porContestar.frase, false, o.id); return; }
+    pendiente.current = null;
     if (o.numero != null) { await decir(String(o.numero), false); return; }
     const tr = await motor.tramite(o.id);
     if (tr) { agregar({ de: "asistente", tarjeta: tr }); setContexto(o.id); recordar(tr); }
@@ -351,9 +391,21 @@ export function Ciudadano() {
   useEffect(() => { if (pideQuiosco && !quiosco && revision) ponerQuiosco(true); }, [pideQuiosco, revision]); // eslint-disable-line react-hooks/exhaustive-deps
   const nuevaConsulta = useCallback(() => {
     detenerVoz();
+    pendiente.current = null; sinSuerte.current = 0;
     setTurnos([]); setContexto(null); setTexto(""); setExplorar(false); setCompartir(null); setCuentaAtras(0); borrarCharla();
     window.scrollTo({ top: 0 });
   }, []);
+  // La flecha «Atrás» del chat: al presionarla aparece la palabra debajo de la flecha y, un instante después
+  // (para que alcance a leerse), se vuelve al inicio.
+  const [atras, setAtras] = useState(false);
+  const relojAtras = useRef(0);
+  const irAtras = useCallback(() => {
+    if (relojAtras.current) return;
+    setAtras(true);
+    relojAtras.current = window.setTimeout(() => { relojAtras.current = 0; setAtras(false); nuevaConsulta(); }, 420);
+  }, [nuevaConsulta]);
+  const soltarAtras = () => { if (!relojAtras.current) setAtras(false); };
+  useEffect(() => () => window.clearTimeout(relojAtras.current), []);
   // Sin uso por un rato, el quiosco vuelve solo a la portada (y borra la conversación anterior).
   useEffect(() => {
     if (!quiosco) return;
@@ -522,7 +574,13 @@ export function Ciudadano() {
             ))}
             <p className="titulo-menor">Trámites de esta dependencia</p>{lista(r.area.tramites)}
           </>
-        ) : r.opciones.length ? lista(r.opciones) : null}
+        ) : r.opciones.length ? (
+          <>
+            {r.afinar?.length ? <><div className="afinar"><Atajos frases={r.afinar} alDecir={(f) => void decir(f)} /></div><p className="titulo-menor">{elegir(t.elija, true) || "O elija uno de estos:"}</p></> : null}
+            {lista(r.opciones)}
+          </>
+        ) : null}
+        {turno.enlace ? <p className="enlace-respuesta"><a className="boton" href={turno.enlace.url} target="_blank" rel="noopener noreferrer"><Icono nombre="personas" tam={18} />{turno.enlace.texto}</a></p> : null}
         {r.quiso_decir?.length ? <div className="quiso-decir"><p className="titulo-menor">{elegir(t.quiso_decir, true) || "¿Quiso decir…?"}</p><Atajos frases={r.quiso_decir} alDecir={(f) => void decir(f)} /></div> : null}
         <Atajos frases={r.sugerencias} alDecir={(f) => void decir(f)} />
         {conTarjeta && t.pie_tramite ? <p className="pie-respuesta">{elegir(t.pie_tramite, true)}</p> : null}
@@ -652,7 +710,10 @@ export function Ciudadano() {
               </div>
               <div className="redactar">
                 <form autoComplete="off" onSubmit={enviar}>
-                  <button type="button" className="boton-inicio" onClick={nuevaConsulta} title="Empezar de nuevo" aria-label="Empezar una consulta nueva"><Icono nombre="nuevo" tam={22} /></button>
+                  <button type="button" className={"boton-inicio boton-atras" + (atras ? " pulsado" : "")} onClick={irAtras} onPointerDown={() => setAtras(true)}
+                    onPointerLeave={soltarAtras} onPointerCancel={soltarAtras} title="Atrás" aria-label="Atrás: volver al inicio">
+                    <Icono nombre="atras" tam={22} /><span className="boton-atras-rotulo" aria-hidden="true">Atrás</span>
+                  </button>
                   {/* En PC la cápsula no se dibuja (display: contents); en celular y tableta reúne campo, micrófono y enviar. */}
                   <div className="redactar-capsula">
                     <label className="solo-lectores" htmlFor="mensaje">Escriba lo que necesita</label>

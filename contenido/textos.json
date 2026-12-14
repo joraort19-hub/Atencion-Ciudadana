@@ -1,5 +1,5 @@
 {
-  "_instrucciones": "Frases con las que el asistente atiende. Se pueden reescribir sin programar. Lo que va entre llaves lo llena la página: {nombre} = nombre del trámite, {mensaje} = lo que escribió la persona, {titulo} = título de la guía, {texto} = el dato que dio el catálogo, {momento} = buenos días, buenas tardes o buenas noches, {total} = número de trámites, {asistente} = nombre del asistente, {whatsapp} = número de WhatsApp de configuracion.json. Cuando hay varias frases entre corchetes, el asistente las va alternando para no repetirse.",
+  "_instrucciones": "Frases con las que el asistente atiende. Se pueden reescribir sin programar. Lo que va entre llaves lo llena la página: {nombre} = nombre del trámite, {mensaje} = lo que escribió la persona, {titulo} = título de la guía, {texto} = el dato que dio el catálogo, {momento} = buenos días, buenas tardes o buenas noches, {total} = número de trámites, {asistente} = nombre del asistente, {whatsapp} = número de WhatsApp de configuracion.json, {corregido} = lo que el asistente entendió cuando la persona escribió con faltas de ortografía, {palabra} = la palabra buscada cuando abarca muchos trámites, {hora} y {fecha} = la hora y la fecha de hoy. Cuando hay varias frases entre corchetes, el asistente las va alternando para no repetirse.",
   "asistente": "Asistente de Trámites",
   "ciudadano": {
     "portada_titulo": "{momento}, ¿en qué le puedo ayudar?",
@@ -54,7 +54,16 @@
     ],
     "retomar": "Retome donde se quedó",
     "en_linea": "En línea",
-    "etiqueta": "Asistente virtual"
+    "etiqueta": "Asistente virtual",
+    "corregido": "Entendí «{corregido}».",
+    "afinar": "Hay {total} trámites que tienen que ver con «{palabra}». Para darle el correcto, dígame cuál necesita; por ejemplo:",
+    "elija": "O elija uno de estos:",
+    "sin_resultado_largo": "Disculpe, no encontré un trámite municipal para lo que me cuenta. ¿Me lo podría decir en pocas palabras? Por ejemplo, «acta de nacimiento» o «permiso para construir».",
+    "sin_resultado_otra_vez": "Sigo sin encontrar un trámite municipal para eso; puede que no sea del Ayuntamiento o que yo no lo esté entendiendo. Puede revisar la lista completa de trámites o pedir que le atienda una persona.",
+    "lista": "Con gusto. Aquí tiene la lista completa; puede filtrarla por dependencia, por costo o por si se hace en línea.",
+    "hora": "Son las {hora}, según el reloj de este equipo. ¿Qué trámite o servicio necesita?",
+    "fecha": "Hoy es {fecha}. ¿Qué trámite o servicio necesita?",
+    "como_esta": "Muy bien, gracias por preguntar. Aquí estoy para ayudarle: ¿qué trámite o servicio necesita?"
   },
   "ventanilla": {
     "portada_titulo": "{momento}. ¿Qué necesita la persona?",
@@ -72,6 +81,10 @@
     "quiso_decir": "¿Quisiste decir…?",
     "guia": "«{titulo}» lleva varios trámites. Este es el orden sugerido:",
     "area": "{texto}",
-    "aviso": "{texto}"
+    "aviso": "{texto}",
+    "corregido": "Busqué «{corregido}».",
+    "afinar": "Hay {total} trámites de «{palabra}». Afina la búsqueda; por ejemplo:",
+    "elija": "O elige de esta lista:",
+    "sin_resultado_largo": "No encontré un trámite municipal para eso. Prueba con pocas palabras: lo que la persona quiere lograr."
   }
 }

@@ -12,8 +12,12 @@ export interface TextosDeVista {
   tramite?: Frase; aspectos?: Frase; opciones?: Frase; duda?: Frase; sin_resultado?: Frase; quiso_decir?: Frase; guia?: Frase; area?: Frase;
   aviso?: Frase; pie_tramite?: Frase; escribiendo?: Frase; sin_conexion?: Frase;
   identidad?: Frase; nombre?: Frase; con_persona?: Frase; con_persona_sin_whatsapp?: Frase; retomar?: Frase; en_linea?: Frase; etiqueta?: Frase;
+  /** Retroalimentación del buscador: qué entendió, cómo afinar una búsqueda amplia y qué hacer si no encuentra. */
+  corregido?: Frase; afinar?: Frase; elija?: Frase; sin_resultado_largo?: Frase; sin_resultado_otra_vez?: Frase; lista?: Frase;
+  hora?: Frase; fecha?: Frase; como_esta?: Frase;
 }
 export interface Textos { asistente?: string; ciudadano?: TextosDeVista; ventanilla?: TextosDeVista }
+// Las frases de retroalimentación las completa herramientas/preparar.mjs si contenido/textos.json no las trae.
 
 // Lo que el motor contesta de fábrica, para reconocer qué clase de mensaje es.
 const DE_FABRICA: Record<string, RegExp> = {
@@ -70,14 +74,18 @@ export function conTrato(r: Respuesta, mensaje: string, textos: Textos, vista: "
       if (r.tramite) texto = decir(r.aspectos.length ? "aspectos" : "tramite", { nombre: nombreAmable(r.tramite) });
       break;
     case "opciones":
-      texto = DE_FABRICA.duda!.test(r.texto) ? decir("duda") : decir("opciones");
+      if (r.afinar?.length && t.afinar) texto = decir("afinar", { total: r.total_parecidos ?? r.opciones.length, palabra: r.palabra || mensaje.trim() });
+      else texto = DE_FABRICA.duda!.test(r.texto) ? decir("duda") : decir("opciones");
       break;
-    case "sin_resultado": texto = decir("sin_resultado"); break;
+    // Un mensaje largo no se repite entero entre comillas: se pide decirlo en pocas palabras.
+    case "sin_resultado": texto = decir(mensaje.trim().length > 70 && t.sin_resultado_largo ? "sin_resultado_largo" : "sin_resultado"); break;
     case "guia": if (r.guia) texto = decir("guia", { titulo: r.guia.titulo }); break;
     case "area": texto = decir("area"); break;
     case "aviso": texto = r.texto ? decir("aviso") : ""; break;
     default: break; // orientaciones: el texto viene del catálogo tal cual
   }
+  // Si se corrigió lo escrito («hacta» → «acta»), se dice primero qué se entendió.
+  if (r.corregido && t.corregido) texto = [llenar(elegir(t.corregido, true), { corregido: r.corregido }), texto].filter(Boolean).join(" ");
   return { ...r, texto };
 }
 
@@ -94,7 +102,7 @@ export interface RespuestaPropia {
 }
 
 /** Minúsculas, sin acentos ni signos: «¿Eres un robot?» → «eres un robot». */
-function plano(frase: string): string {
+export function plano(frase: string): string {
   return frase.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[¿?¡!.,;:"«»()]/g, " ").replace(/\s+/g, " ").trim();
 }
 
@@ -111,6 +119,12 @@ const CON_PERSONA = new RegExp(
     "\\b(?:una persona|persona real|un humano|una humana|humano|alguien del personal|alguien|asesor|asesora|agente|operador|operadora|funcionario|funcionaria|empleado|empleada|licenciado|licenciada)\\b",
 );
 const SOLO_PERSONA = /^(?:asesor|asesora|agente|operador|operadora|una persona|persona|humano|hablar con una persona|hablar con alguien|hablar con un humano)$/;
+// Preguntas de cortesía que no son de trámites y que conviene contestar con naturalidad.
+const LA_HORA = new RegExp("^" + COMIENZO + "(?:me dice |me dices |me puede decir |sabe |sabes )?(?:que hora es|que horas son|que hora tiene|que hora tienes|que hora sera|tiene hora|tienes hora|me da la hora|la hora)$");
+const LA_FECHA = new RegExp("^" + COMIENZO + "(?:que dia es hoy|que dia es|que fecha es hoy|que fecha es|a que estamos|a cuanto estamos|a que dia estamos|que dia estamos|fecha de hoy|que dia es hoy por favor)$");
+const COMO_ESTA = new RegExp("^(?:hola |buenas |buenos dias |buenas tardes |buenas noches )?(?:y )?(?:como esta|como estas|como esta usted|como le va|como te va|que tal esta|que tal estas|como andas|como anda|como amanecio|como has estado|como ha estado)(?: hoy| usted| tu)?$");
+/** Lo que pide ver la lista completa de trámites. */
+export const VER_TODOS = /^(?:quiero |me muestras |muestrame |puedo |ensename |dame )?(?:ver |mostrar )?(?:(?:todos|todas) (?:los|las) tramites(?: y servicios)?|la lista(?: completa)?(?: de tramites)?|lista de tramites|el catalogo(?: completo| de tramites)?|catalogo(?: completo| de tramites)?|todos los tramites que hay|que tramites hay|que tramites tienen|que tramites manejan)$/;
 
 /** Si la frase pregunta por el asistente mismo, la respuesta; si no, null (la contesta el catálogo). */
 export function respuestaPropia(
@@ -120,7 +134,8 @@ export function respuestaPropia(
 ): RespuestaPropia | null {
   const f = plano(frase);
   if (!f || f.length > 140) return null;
-  const llenos = { ...valores, whatsapp: valores.whatsapp?.visible ?? "" };
+  // En textos.json el nombre del asistente se escribe {asistente} (y también se acepta {nombre_asistente}).
+  const llenos = { ...valores, asistente: valores.nombre_asistente, whatsapp: valores.whatsapp?.visible ?? "" };
   const conPersona = (): RespuestaPropia => {
     const texto = llenar(elegir(valores.whatsapp ? textos.con_persona : textos.con_persona_sin_whatsapp ?? textos.con_persona), llenos);
     return {
@@ -139,6 +154,17 @@ export function respuestaPropia(
   }
   if (SU_NOMBRE.test(f)) {
     return { texto: llenar(elegir(textos.nombre), llenos) || `Soy el ${valores.nombre_asistente}, el asistente virtual del Ayuntamiento. ¿En qué le puedo ayudar?` };
+  }
+  if (LA_HORA.test(f)) {
+    const hora = new Date().toLocaleTimeString("es-MX", { hour: "numeric", minute: "2-digit", hour12: true });
+    return { texto: llenar(elegir(textos.hora) || "Son las {hora}.", { ...llenos, hora }) };
+  }
+  if (LA_FECHA.test(f)) {
+    const fecha = new Date().toLocaleDateString("es-MX", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    return { texto: llenar(elegir(textos.fecha) || "Hoy es {fecha}.", { ...llenos, fecha }) };
+  }
+  if (COMO_ESTA.test(f)) {
+    return { texto: llenar(elegir(textos.como_esta) || "Muy bien, gracias. ¿Qué trámite necesita?", llenos) };
   }
   return null;
 }
