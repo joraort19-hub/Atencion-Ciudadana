@@ -126,3 +126,14 @@
 html[data-tema="contraste"] .chat-mensaje, html[data-tema="contraste"] .chat-mensaje.mio { border: 2px solid #000; }
 html[data-tema="contraste"] .chat-fila.actual { outline: 2px solid #000; }
 @media print { .chat-lista, .chat-redactar { display: none; } }
+
+/* ---- sonido de alerta (en la barra, en el lugar de la lectura en voz alta) */
+.chat-sonidos [role="radiogroup"] { display: grid; gap: var(--e-2); margin: var(--e-2) 0 var(--e-3); }
+.chat-sonidos [role="radio"] { display: flex; align-items: center; gap: var(--e-3); width: 100%; min-height: 52px; padding: var(--e-2) var(--e-3); border: 1px solid var(--borde); border-radius: var(--radio-1); background: transparent; color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.chat-sonidos [role="radio"] > span:nth-child(2) { display: grid; flex: 1; }
+.chat-sonidos [role="radio"] small { color: var(--tinta-suave); font-size: 0.8rem; }
+.chat-sonidos [role="radio"]:hover { border-color: var(--acento); }
+.chat-sonidos [role="radio"][aria-checked="true"] { border-color: var(--acento); background: var(--acento-suave); }
+.chat-sonido-punto { flex: none; width: 18px; height: 18px; border: 2px solid var(--borde-campo); border-radius: 50%; }
+[aria-checked="true"] > .chat-sonido-punto { border-color: var(--acento); background: radial-gradient(circle, var(--acento) 0 45%, transparent 50%); }
+.chat-sonidos .chat-sonido-aviso { margin: 0 0 var(--e-3); padding: var(--e-2) var(--e-3); border-radius: var(--radio-1); background: var(--acento-suave); color: var(--tinta); }

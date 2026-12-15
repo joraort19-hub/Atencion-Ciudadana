@@ -49,8 +49,10 @@ function Menu({ enlaces }: { enlaces: EnlaceMenu[] }) {
   );
 }
 
-export function Encabezado({ sistema, inicio, ventanilla, enlaces, extra, alTocarMarca }: {
+export function Encabezado({ sistema, inicio, ventanilla, enlaces, extra, alTocarMarca, enLugarDeVoz }: {
   sistema: string; inicio: string; ventanilla?: boolean; enlaces: EnlaceMenu[]; extra?: ReactNode; alTocarMarca?: { abajo(): void; arriba(): void };
+  /** Lo que ocupa el lugar del botón de lectura en voz alta (en el chat interno: el sonido de alerta). */
+  enLugarDeVoz?: ReactNode;
 }) {
   const { salud, sinConexion } = useDatos();
   return (
@@ -68,7 +70,7 @@ export function Encabezado({ sistema, inicio, ventanilla, enlaces, extra, alToca
       </nav>
       <div className="barra-ajustes">
         <BotonLetra />
-        <AjustesDeVoz />
+        {enLugarDeVoz ?? <AjustesDeVoz />}
         <SelectorDeTema />
       </div>
       <DialogoDeInstalacion />

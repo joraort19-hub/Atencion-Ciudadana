@@ -56,6 +56,7 @@ const TRAZOS: Record<string, ReactNode> = {
   flecha: <path d="M5 12h13M13 6l6 6-6 6" />,
   atras: <path d="M19 12H6M11 6l-6 6 6 6" />,
   descargar: <><path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5" /><path d="M5 15.5v3A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-3" /></>,
+  campana: <><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></>,
   bocina: <><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" /><path d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8" /></>,
   pausa: <><path d="M9 6.5v11M15 6.5v11" /></>,
   reproducir: <path d="M8.5 5.8v12.4l9.8-6.2z" />,

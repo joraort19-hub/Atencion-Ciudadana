@@ -57,6 +57,15 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("message", (e) => { if (e.data && e.data.tipo === "activar") self.skipWaiting(); });
 
+// Al tocar el aviso de «mensaje nuevo» del chat interno: se trae al frente la página ya abierta o se abre el chat.
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((abiertas) => {
+    const una = abiertas.find((c) => c.url.includes("#/chat")) || abiertas[0];
+    return una ? una.focus() : self.clients.openWindow(self.registration.scope + "#/chat");
+  }));
+});
+
 async function primeroRed(peticion, cache, clave) {
   try {
     const r = await fetch(peticion, { cache: "no-store" });

@@ -15,6 +15,7 @@ import { useDatos } from "../servicios/datos";
 import { enlaceDeFormato, enlaceDeTramite } from "../utiles/formato";
 import { HOJAS, useHojas } from "../utiles/texto";
 import { PESO_MAXIMO, TIPOS } from "./config";
+import { SONIDOS, elegirSonido, permisoDelEquipo, sonar, sonidoElegido, type Sonido } from "./sonidos";
 import { admin, chat, cuentas, enClaro, type Area, type Conversacion, type Mensaje, type Perfil, type Session } from "./servicio";
 import "./chat.css";
 
@@ -30,12 +31,49 @@ const peso = (b: number) => b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 const sinAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-function timbre() {
-  try {
-    const C = window.AudioContext; const c = new C(); const o = c.createOscillator(); const g = c.createGain();
-    o.type = "sine"; o.frequency.value = 880; g.gain.setValueAtTime(0.0001, c.currentTime); g.gain.exponentialRampToValueAtTime(0.2, c.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.35);
-    o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.4); o.onended = () => void c.close();
-  } catch { /* sin sonido */ }
+/** El botón de la barra para elegir el sonido de alerta. En el chat ocupa el lugar de la lectura en voz alta. */
+function SonidoDeAlerta() {
+  const [abierto, setAbierto] = useState(false);
+  const [elegido, setElegido] = useState<Sonido>(sonidoElegido);
+  const [nota, setNota] = useState("");
+  const elegir = async (clave: Sonido) => {
+    setNota("");
+    if (clave === "equipo") {
+      const permiso = await permisoDelEquipo();
+      if (permiso === "no") { setNota("Este equipo tiene bloqueados los avisos de esta página. Actívelos en los ajustes del navegador (el candado junto a la dirección) y vuelva a elegirlo."); return; }
+      if (permiso === "sin") { setNota("Este navegador no deja usar el sonido del equipo. En iPhone y iPad, primero agregue la página a la pantalla de inicio y ábrala desde ahí."); return; }
+    }
+    setElegido(clave); elegirSonido(clave); sonar(clave);
+  };
+  const caja = useRef<HTMLDivElement>(null); const boton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!abierto) return;
+    const fuera = (e: Event) => { if (!(e.target instanceof Node && caja.current?.contains(e.target))) setAbierto(false); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); setAbierto(false); boton.current?.focus(); } };
+    document.addEventListener("pointerdown", fuera); document.addEventListener("keydown", tecla);
+    return () => { document.removeEventListener("pointerdown", fuera); document.removeEventListener("keydown", tecla); };
+  }, [abierto]);
+  return (
+    <div className="selector-tema selector-sonido" ref={caja}>
+      <button type="button" ref={boton} className="tema-boton boton-letra boton-voz-barra" aria-haspopup="dialog" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}
+        aria-label="Sonido de alerta del chat" title="Sonido de alerta"><Icono nombre="campana" tam={18} /></button>
+      {abierto ? (
+        <div className="tema-panel chat-sonidos" role="dialog" aria-label="Sonido de alerta">
+          <p className="tema-panel-titulo">Sonido de alerta</p>
+          <p className="chat-nota">Suena cuando llega un mensaje. Toque uno para oírlo y dejarlo elegido.</p>
+          <div role="radiogroup" aria-label="Sonido de alerta">
+            {SONIDOS.map(([clave, nombre, detalle]) => (
+              <button key={clave} type="button" role="radio" aria-checked={elegido === clave} onClick={() => void elegir(clave)}>
+                <span className="chat-sonido-punto" aria-hidden="true" /><span><strong>{nombre}</strong><small>{detalle}</small></span><Icono nombre="bocina" tam={16} />
+              </button>
+            ))}
+          </div>
+          {nota ? <p className="chat-nota chat-sonido-aviso" role="alert">{nota}</p> : null}
+          <button type="button" className="tema-cerrar" onClick={() => { setAbierto(false); boton.current?.focus(); }}><Icono nombre="cerrar" tam={16} />Cerrar</button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function Aviso({ texto, bien }: { texto: string; bien?: boolean }) {
@@ -271,7 +309,7 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
         setMensajes((v) => (v.some((x) => x.id === m.id) ? v : [...v, m])); alFondo();
         if (document.visibilityState === "visible") void chat.marcarLeido(m.conversacion_id, m.id);
       }
-      if (m.autor !== yo.id && (m.conversacion_id !== abiertaRef.current || document.visibilityState !== "visible")) timbre();
+      if (m.autor !== yo.id && (m.conversacion_id !== abiertaRef.current || document.visibilityState !== "visible")) sonar();
       cargarListaPronto();
     }, (id) => { setMensajes((v) => v.filter((x) => x.id !== id)); cargarListaPronto(); }, () => { setConectado(true); void cargarLista(); });
     const alVolver = () => { if (document.visibilityState === "visible") { void cargarLista(); const a = abiertaRef.current; if (a && a !== PERSONAL) void cargarHilo(a); } };
@@ -501,7 +539,7 @@ export function Chat() {
   ];
   return (
     <>
-      <Encabezado sistema="Chat interno" inicio="/chat" ventanilla enlaces={enlaces}
+      <Encabezado sistema="Chat interno" inicio="/chat" ventanilla enlaces={enlaces} enLugarDeVoz={<SonidoDeAlerta />}
         extra={perfil?.estado === "aprobado" ? <span className="barra-sesion" title="Su cuenta del chat">{perfil.nombre}</span> : null} />
       <div className="franja" />
       {falla && !perfil ? <main className="chat-entrada"><section className="chat-tarjeta"><h1>Chat interno</h1><Aviso texto={falla} /><p className="chat-acciones"><button className="boton" type="button" onClick={() => window.location.reload()}>Volver a intentar</button></p></section></main>
