@@ -21,7 +21,9 @@ const todos = archivos(dist).map((r) => relative(dist, r).split(sep).join("/"));
 // Lo indispensable para abrir la página sin internet. Los datos se guardan aparte (cambian más seguido).
 // El panel de administración (assets/admin-*) no se guarda: sin internet no puede hablar con GitHub.
 const esAdmin = (r) => r.startsWith("assets/admin-");
-const previos = todos.filter((r) => !r.startsWith("datos/") && !r.startsWith("formatos/") && r !== "sw.js" && !esAdmin(r) && !/\.(map|gz)$/.test(r));
+// El chat interno necesita internet y cuenta: no se guarda para trabajar sin conexión ni cuenta en el peso de la página.
+const esChat = (r) => r.startsWith("assets/chat-");
+const previos = todos.filter((r) => !r.startsWith("datos/") && !r.startsWith("formatos/") && r !== "sw.js" && !esAdmin(r) && !esChat(r) && !/\.(map|gz)$/.test(r));
 const huella = createHash("sha256").update(previos.map((r) => r + ":" + statSync(join(dist, r)).size + ":" + createHash("sha1").update(readFileSync(join(dist, r))).digest("hex")).join("\n")).digest("hex").slice(0, 12);
 
 const sw = `/* Atención Ciudadana — service worker (generado al compilar; no se edita a mano).
@@ -103,7 +105,7 @@ writeFileSync(join(dist, "sw.js"), sw);
 // ------------------------------------------------------------------ presupuesto de tamaño (propuesta 20)
 const gz = (r) => gzipSync(readFileSync(join(dist, r)), { level: 9 }).length;
 const kb = (n) => (n / 1024).toFixed(0) + " KB";
-const js = todos.filter((r) => r.startsWith("assets/") && r.endsWith(".js") && !esAdmin(r));
+const js = todos.filter((r) => r.startsWith("assets/") && r.endsWith(".js") && !esAdmin(r) && !esChat(r));
 const jsAdmin = todos.filter((r) => esAdmin(r) && r.endsWith(".js"));
 const indice = readFileSync(join(dist, "index.html"), "utf8");
 const inicial = js.filter((r) => indice.includes(r));
@@ -111,8 +113,9 @@ const PRESUPUESTO = {
   "JavaScript de arranque (comprimido)": [inicial.reduce((s, r) => s + gz(r), 0), 125 * 1024],
   "Todo el JavaScript (comprimido)": [js.reduce((s, r) => s + gz(r), 0), 200 * 1024],
   "Catálogo (comprimido)": [gz("datos/catalogo.json"), 260 * 1024],
-  "Hojas de estilo (comprimidas)": [todos.filter((r) => r.endsWith(".css") && !esAdmin(r)).reduce((s, r) => s + gz(r), 0), 90 * 1024],
+  "Hojas de estilo (comprimidas)": [todos.filter((r) => r.endsWith(".css") && !esAdmin(r) && !esChat(r)).reduce((s, r) => s + gz(r), 0), 90 * 1024],
   "Panel de administración (solo se descarga al abrirlo)": [jsAdmin.reduce((s, r) => s + gz(r), 0), 420 * 1024],
+  "Chat interno (solo se descarga al abrirlo)": [todos.filter(esChat).reduce((s, r) => s + gz(r), 0), 120 * 1024],
 };
 let excedido = false;
 const filas = ["## Peso de la página", "", "| Parte | Peso | Límite |", "|---|---|---|"];

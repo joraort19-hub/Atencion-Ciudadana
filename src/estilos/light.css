@@ -993,3 +993,7 @@ html[data-tema="contraste"] .pdf-letra.activo::before { border-color: #fff; back
 /* ---- botones de la ficha: con letra muy grande en un celular angosto, el rótulo baja de renglón en vez de salirse */
 .ficha-acciones .boton, .ficha-acciones .pdf-grupo, .carpeta-acciones .boton, .mini-ficha .boton { max-width: 100%; }
 .ficha-acciones .boton, .carpeta-acciones .boton, .mini-ficha .boton, .pdf-letra { white-space: normal; text-align: left; overflow-wrap: anywhere; }
+
+/* Chat interno: el botón de la barra de la ventanilla y su contador de mensajes sin leer. */
+.barra .barra-chat { gap: var(--e-2); }
+.chat-cuenta-barra { min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--pildora); background: var(--acento); color: var(--sobre-acento); font-size: 0.75rem; line-height: 20px; text-align: center; }

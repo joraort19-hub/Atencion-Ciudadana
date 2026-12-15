@@ -6,12 +6,14 @@
  * QR para la persona (28), dictado (29) y reporte de dato incorrecto (39).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Ficha, Hoja, Pictograma } from "../componentes/Ficha";
 import { Icono } from "../componentes/Iconos";
 import { Cargando, Encabezado, Novedad, PieInstitucional, useEntradaInstalar, type EnlaceMenu } from "../componentes/Marco";
 import { AvisoDeEmergencia, BotonLetraGrande, Compartir, Dialogo, Explorador, Microfono, Opciones, OpcionesConIcono, PasosDeGuia, useReporte } from "../componentes/Piezas";
 import { TurnoDeAtencion, type Turno } from "../componentes/Turno";
 import type { AreaRespuesta, Guia, Opcion, Respuesta, Tramite } from "../modelos/tipos";
+import { useSinLeer } from "../chat/aviso";
 import { useDatos } from "../servicios/datos";
 import { marcarDesdeVentanilla, olvidarVentanilla, useFavoritos, useHistorial, useLetraGrande } from "../servicios/local";
 import { crearPdfDeFicha, motor } from "../servicios/motor";
@@ -252,8 +254,10 @@ export function Ventanilla() {
   const tv = textos.ventanilla ?? {};
   const valores = { momento: momentoDelDia(), asistente: textos.asistente ?? "", total: salud?.tramites ?? 0 };
   const entradaInstalar = useEntradaInstalar();
+  const sinLeer = useSinLeer();
   const enlaces: EnlaceMenu[] = [
     ...(entradaInstalar ? [entradaInstalar] : []),
+    { a: "/chat", texto: "Chat interno" + (sinLeer ? ` (${sinLeer})` : ""), icono: "correo" },
     { a: "/ciudadano", texto: "Vista para el ciudadano", icono: "personas", accion: marcarDesdeVentanilla },
     { texto: "Atajos de teclado", icono: "teclado", accion: () => setAyuda(true) },
     { texto: "Datos de este módulo", icono: "documento", accion: () => setEditandoEquipo(true) },
@@ -267,7 +271,9 @@ export function Ventanilla() {
     <>
       <a className="saltar" href="#/ventanilla" onClick={(e) => { e.preventDefault(); campo.current?.focus(); }}>Ir al buscador</a>
       <Encabezado sistema="Atención Ciudadana" inicio="/ventanilla" ventanilla enlaces={enlaces}
-        extra={equipo.modulo || equipo.nombre ? <span className="barra-sesion" title="Datos de este módulo (se imprimen en el PDF)">{[equipo.nombre, equipo.modulo].filter(Boolean).join(" · ")}</span> : null} />
+        extra={<>{equipo.modulo || equipo.nombre ? <span className="barra-sesion" title="Datos de este módulo (se imprimen en el PDF)">{[equipo.nombre, equipo.modulo].filter(Boolean).join(" · ")}</span> : null}
+          <Link className="barra-volver barra-chat" to={tramite?.numero ? "/chat?ficha=" + tramite.numero : "/chat"} title={tramite?.numero ? "Abrir el chat interno con la ficha de este trámite lista para enviar" : "Chat interno del personal"}>
+            <Icono nombre="correo" tam={18} /><span>Chat</span>{sinLeer ? <b className="chat-cuenta-barra">{sinLeer}</b> : null}</Link></>} />
       <nav className="ruta" aria-label="Ubicación de lo que se muestra"><span>Ventanilla</span><span>{rotuloDeRuta}</span></nav>
       <Novedad />
 

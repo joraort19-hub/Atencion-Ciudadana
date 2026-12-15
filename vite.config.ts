@@ -23,9 +23,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         chunkFileNames: (c: { moduleIds?: string[] }) =>
-          /[\\/]src[\\/]admin[\\/]|[\\/]exceljs[\\/]|[\\/]herramientas[\\/]/.test((c.moduleIds ?? []).join("|")) ? "assets/admin-[name]-[hash].js" : "assets/[name]-[hash].js",
+          /[\\/]src[\\/]admin[\\/]|[\\/]exceljs[\\/]|[\\/]herramientas[\\/]/.test((c.moduleIds ?? []).join("|")) ? "assets/admin-[name]-[hash].js"
+            : /[\\/]src[\\/]chat[\\/]Chat|[\\/]src[\\/]chat[\\/]servicio|[\\/]@supabase[\\/]/.test((c.moduleIds ?? []).join("|")) ? "assets/chat-[name]-[hash].js" : "assets/[name]-[hash].js",
         assetFileNames: (a: { names?: string[]; name?: string }) =>
-          (a.names ?? [a.name ?? ""]).some((n) => /^panel\.css$/i.test(n)) ? "assets/admin-[name]-[hash][extname]" : "assets/[name]-[hash][extname]",
+          (a.names ?? [a.name ?? ""]).some((n) => /^panel\.css$/i.test(n)) ? "assets/admin-[name]-[hash][extname]"
+            : (a.names ?? [a.name ?? ""]).some((n) => /^chat\.css$/i.test(n)) ? "assets/chat-[name]-[hash][extname]" : "assets/[name]-[hash][extname]",
       },
     },
   },

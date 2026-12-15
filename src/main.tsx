@@ -21,6 +21,7 @@ const Privacidad = lazy(() => import("./vistas/Privacidad").then((m) => ({ defau
 const Estado = lazy(() => import("./vistas/Estado").then((m) => ({ default: m.Estado })));
 const Cambios = lazy(() => import("./vistas/Cambios").then((m) => ({ default: m.Cambios })));
 // La ventanilla es para el personal: la ciudadanía no descarga ese código.
+const Chat = lazy(() => import("./chat/Chat").then((m) => ({ default: m.Chat })));
 const Ventanilla = lazy(() => import("./vistas/Ventanilla").then((m) => ({ default: m.Ventanilla })));
 // Panel de administración: solo se descarga cuando alguien hace la seña de la casa de la quebrada.
 // Si no hay internet para descargarlo, se explica en lugar de dejar la pantalla en blanco.
@@ -84,6 +85,7 @@ createRoot(document.getElementById("raiz")!).render(
             <Route path="/privacidad" element={<Suspense fallback={null}><Privacidad /></Suspense>} />
             <Route path="/estado" element={<Suspense fallback={null}><Estado /></Suspense>} />
             <Route path="/cambios" element={<Suspense fallback={null}><Cambios /></Suspense>} />
+            <Route path="/chat" element={<Suspense fallback={null}><Chat /></Suspense>} />
             <Route path="/admin" element={<RutaAdmin />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

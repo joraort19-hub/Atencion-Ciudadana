@@ -1,6 +1,6 @@
 {
   "name": "atencion-ciudadana-light",
-  "version": "2.1.0-light.5",
+  "version": "2.1.0-light.6",
   "description": "Atención Ciudadana · versión light: página fija con asistente de trámites, publicada desde GitHub",
   "private": true,
   "type": "module",
@@ -17,6 +17,7 @@
     "pruebas": "node --test pruebas/*.test.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
