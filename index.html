@@ -18,6 +18,13 @@
   <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%static/iconos/icono-180.png">
   <link rel="manifest" href="%BASE_URL%manifest.webmanifest">
   <script>
+    // Si otra página intenta mostrar esta dentro de un marco (para engañar con botones encima), no se dibuja
+    // y se sale del marco. La dirección «data-enmarcada» la usa main.tsx para no arrancar.
+    if (window.top !== window.self) {
+      document.documentElement.setAttribute("data-enmarcada", "");
+      document.documentElement.style.display = "none";
+      try { window.top.location.href = window.self.location.href; } catch (e) {}
+    }
     // Tema y tamaño de letra antes de pintar, para que la pantalla no parpadee.
     (function () {
       try {

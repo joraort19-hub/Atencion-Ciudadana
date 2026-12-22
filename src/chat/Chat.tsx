@@ -16,6 +16,7 @@ import { enlaceDeFormato, enlaceDeTramite } from "../utiles/formato";
 import { HOJAS, useHojas } from "../utiles/texto";
 import { PESO_MAXIMO, TIPOS } from "./config";
 import { SONIDOS, elegirSonido, permisoDelEquipo, sonar, sonidoElegido, type Sonido } from "./sonidos";
+import { limpiarCodigo, resolver, type RetoResuelto } from "./robot";
 import { admin, chat, cuentas, enClaro, type Area, type Conversacion, type Mensaje, type Perfil, type Session } from "./servicio";
 import "./chat.css";
 
@@ -81,8 +82,45 @@ function Aviso({ texto, bien }: { texto: string; bien?: boolean }) {
 }
 
 // ------------------------------------------------------------------------------------------ entrada
+/**
+ * La casilla «No soy un robot»: pide un reto al servidor y lo resuelve en este equipo. El servidor
+ * vuelve a comprobarlo al crear la cuenta, así que saltarse la casilla no sirve de nada.
+ */
+function NoSoyRobot({ vuelta, alCambiar }: { vuelta: number; alCambiar(r: RetoResuelto | null): void }) {
+  const [estado, setEstado] = useState<"libre" | "comprobando" | "listo" | "falla">("libre");
+  const turno = useRef(0);
+  const avisar = useRef(alCambiar); avisar.current = alCambiar;
+  // Cada intento de registro gasta la comprobación: la casilla vuelve a quedar libre.
+  useEffect(() => { turno.current++; setEstado("libre"); avisar.current(null); return () => { turno.current++; }; }, [vuelta]);
+  const marcar = async () => {
+    if (estado === "comprobando") return;
+    const mio = ++turno.current;
+    if (estado === "listo") { setEstado("libre"); avisar.current(null); return; }
+    setEstado("comprobando");
+    try {
+      const resuelto = await resolver(await cuentas.reto(), () => turno.current === mio);
+      if (turno.current !== mio) return;
+      if (!resuelto) throw new Error("sin resolver");
+      setEstado("listo"); avisar.current(resuelto);
+      // El reto vence a los diez minutos: medio minuto antes, la casilla se desmarca sola.
+      window.setTimeout(() => { if (turno.current === mio) { setEstado("libre"); avisar.current(null); } }, Math.max(5000, resuelto.v * 1000 - Date.now() - 30000));
+    } catch { if (turno.current === mio) { setEstado("falla"); avisar.current(null); } }
+  };
+  return (
+    <div className="chat-robot" data-estado={estado}>
+      <button type="button" role="checkbox" aria-checked={estado === "listo"} aria-busy={estado === "comprobando"} onClick={() => void marcar()}>
+        <span className="chat-robot-caja" aria-hidden="true">{estado === "listo" ? <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg> : null}</span>
+        <span>No soy un robot</span>
+      </button>
+      <small role="status">{estado === "comprobando" ? "Comprobando…" : estado === "listo" ? "Comprobado" : estado === "falla" ? "No se pudo comprobar. Revise su internet y toque otra vez." : "Toque la casilla"}</small>
+    </div>
+  );
+}
+
 function Entrada({ areas }: { areas: Area[] }) {
   const [modo, setModo] = useState<"entrar" | "crear">("entrar");
+  const [reto, setReto] = useState<RetoResuelto | null>(null);
+  const [vuelta, setVuelta] = useState(0);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState("");
   const [hecho, setHecho] = useState("");
@@ -96,7 +134,10 @@ function Entrada({ areas }: { areas: Area[] }) {
         if (v("nombre").trim().length < 6 || !/\s/.test(v("nombre").trim())) throw new Error("__Escriba su nombre completo, con apellidos.");
         if (v("clave").length < 10) throw new Error("__La contraseña debe tener al menos 10 letras o números.");
         if (v("clave") !== v("clave2")) throw new Error("__Las dos contraseñas no son iguales.");
-        const r = await cuentas.registrar({ correo: v("correo"), clave: v("clave"), nombre: v("nombre"), area_id: Number(v("area")) || null, puesto: v("puesto") });
+        if (limpiarCodigo(v("codigo")).length < 6) throw new Error("__Escriba el código de invitación que le dio el administrador.");
+        if (!reto) throw new Error("__Marque la casilla «No soy un robot».");
+        setVuelta((n) => n + 1);
+        const r = await cuentas.registrar({ correo: v("correo"), clave: v("clave"), nombre: v("nombre"), area_id: Number(v("area")) || null, puesto: v("puesto"), reto, codigo: v("codigo") });
         if (r === "confirmar") { setHecho("Su solicitud quedó registrada. Podrá entrar cuando el administrador la apruebe."); setModo("entrar"); }
       }
     } catch (x) { const m = String((x as Error).message ?? ""); setError(m.startsWith("__") ? m.slice(2) : enClaro(x)); }
@@ -120,7 +161,11 @@ function Entrada({ areas }: { areas: Area[] }) {
           </> : null}
           <label>Correo<input className="campo" name="correo" type="email" required maxLength={120} autoComplete="username" /></label>
           <label>Contraseña<input className="campo" name="clave" type="password" required minLength={modo === "crear" ? 10 : 1} maxLength={72} autoComplete={modo === "crear" ? "new-password" : "current-password"} /></label>
-          {modo === "crear" ? <label>Repita la contraseña<input className="campo" name="clave2" type="password" required maxLength={72} autoComplete="new-password" /></label> : null}
+          {modo === "crear" ? <>
+            <label>Repita la contraseña<input className="campo" name="clave2" type="password" required maxLength={72} autoComplete="new-password" /></label>
+            <label>Código de invitación<input className="campo chat-codigo" name="codigo" required maxLength={24} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="Se lo da el administrador" /></label>
+            <NoSoyRobot vuelta={vuelta} alCambiar={setReto} />
+          </> : null}
           <Aviso texto={error} /><Aviso texto={hecho} bien />
           <button className="boton" type="submit" disabled={ocupado}>{ocupado ? "Un momento…" : modo === "entrar" ? "Entrar" : "Enviar solicitud"}</button>
           {modo === "entrar" ? <p className="chat-nota">¿Olvidó su contraseña? Pida al administrador una contraseña temporal.</p> : null}
@@ -224,9 +269,28 @@ function Personal({ personas, areas, yo, alCambiar }: { personas: Perfil[]; area
   };
   const lista = personas.filter((p) => p.estado === ver);
   const cuenta = (e: Perfil["estado"]) => personas.filter((p) => p.estado === e).length;
+  // El código de invitación: sin él nadie puede pedir una cuenta.
+  const [codigo, setCodigo] = useState("");
+  const [copiado, setCopiado] = useState(false);
+  useEffect(() => { let vivo = true; admin.invitacion().then((c) => { if (vivo) setCodigo(c); }).catch(() => undefined); return () => { vivo = false; }; }, []);
+  const conGuion = codigo.length === 10 ? codigo.slice(0, 5) + "-" + codigo.slice(5) : codigo;
+  const copiar = async () => { try { await navigator.clipboard.writeText(conGuion); setCopiado(true); window.setTimeout(() => setCopiado(false), 2500); } catch { setError("No se pudo copiar. Anótelo a mano."); } };
+  const cambiarCodigo = async () => {
+    if (!window.confirm("¿Cambiar el código de invitación? El anterior dejará de servir para pedir cuentas.")) return;
+    setError(""); setHecho("");
+    try { setCodigo(await admin.invitacionNueva()); setHecho("Código de invitación cambiado."); } catch (x) { setError(enClaro(x)); }
+  };
   return (
     <section className="chat-personal">
       <h2>Personal del chat</h2>
+      <div className="chat-invitacion">
+        <div><strong>Código de invitación</strong><small>Quien pida una cuenta debe escribirlo. Compártalo solo con el personal; si se filtra, cámbielo.</small></div>
+        <code aria-label="Código de invitación">{conGuion || "…"}</code>
+        <div className="chat-acciones">
+          <button className="boton boton-claro" type="button" onClick={() => void copiar()} disabled={!codigo}>{copiado ? "Copiado" : "Copiar"}</button>
+          <button className="boton boton-claro" type="button" onClick={() => void cambiarCodigo()} disabled={!codigo}>Cambiar código</button>
+        </div>
+      </div>
       <div className="chat-pestanas" role="tablist">
         {(["pendiente", "aprobado", "suspendido"] as const).map((e) => <button key={e} type="button" role="tab" aria-selected={ver === e} onClick={() => setVer(e)}>
           {e === "pendiente" ? "Por aprobar" : e === "aprobado" ? "Aprobados" : "Suspendidos"} ({cuenta(e)})</button>)}

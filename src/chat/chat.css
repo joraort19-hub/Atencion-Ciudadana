@@ -137,3 +137,21 @@ html[data-tema="contraste"] .chat-fila.actual { outline: 2px solid #000; }
 .chat-sonido-punto { flex: none; width: 18px; height: 18px; border: 2px solid var(--borde-campo); border-radius: 50%; }
 [aria-checked="true"] > .chat-sonido-punto { border-color: var(--acento); background: radial-gradient(circle, var(--acento) 0 45%, transparent 50%); }
 .chat-sonidos .chat-sonido-aviso { margin: 0 0 var(--e-3); padding: var(--e-2) var(--e-3); border-radius: var(--radio-1); background: var(--acento-suave); color: var(--tinta); }
+
+/* ---- registro: código de invitación y «No soy un robot» */
+.chat-forma .chat-codigo { letter-spacing: 0.08em; text-transform: uppercase; }
+.chat-forma .chat-codigo::placeholder { letter-spacing: 0; text-transform: none; }
+.chat-robot { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-3) var(--e-4); border: 1px solid var(--borde-campo); border-radius: var(--radio-1); background: var(--superficie); }
+.chat-robot > button { display: flex; align-items: center; gap: var(--e-3); min-height: 44px; padding: 0; border: 0; background: none; color: var(--tinta); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.chat-robot-caja { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border: 2px solid var(--borde-campo); border-radius: 6px; background: var(--papel); color: var(--sobre-acento); }
+.chat-robot[data-estado="listo"] .chat-robot-caja { border-color: var(--acento); background: var(--acento); }
+.chat-robot[data-estado="comprobando"] .chat-robot-caja { border-color: var(--acento); border-top-color: transparent; border-radius: 50%; animation: chat-robot-giro 0.8s linear infinite; }
+.chat-robot[data-estado="falla"] { border-color: var(--alerta-texto, #9f2241); }
+.chat-robot small { color: var(--tinta-suave); font-size: 0.82rem; font-weight: 400; text-align: right; }
+@keyframes chat-robot-giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .chat-robot[data-estado="comprobando"] .chat-robot-caja { animation-duration: 2.4s; } }
+/* ---- personal: código de invitación */
+.chat-invitacion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3); padding: var(--e-4); margin: var(--e-3) 0; border: 1px solid var(--borde); border-radius: var(--radio-1); background: var(--superficie); }
+.chat-invitacion > div:first-child { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
+.chat-invitacion small { color: var(--tinta-suave); font-size: 0.86rem; }
+.chat-invitacion code { padding: var(--e-2) var(--e-3); border: 1px dashed var(--acento); border-radius: var(--radio-1); background: var(--papel); color: var(--tinta); font-size: 1.15rem; font-weight: 700; letter-spacing: 0.12em; user-select: all; }

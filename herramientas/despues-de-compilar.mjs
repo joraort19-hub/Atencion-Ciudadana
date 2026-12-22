@@ -11,6 +11,38 @@ const raiz = join(import.meta.dirname, "..");
 const dist = join(raiz, "dist");
 const paquete = JSON.parse(readFileSync(join(raiz, "package.json"), "utf8"));
 
+// ------------------------------------------------------------------ barrera de contenido (CSP)
+// Segunda barrera contra la inyección de código: el navegador solo ejecuta los programas de esta página
+// (y el pequeño arranque de index.html, identificado por su huella) y solo deja hablar con los servidores
+// de esta lista. GitHub Pages no permite cabeceras propias, por eso va como etiqueta dentro de la página.
+{
+  const ruta = join(dist, "index.html");
+  let pagina = readFileSync(ruta, "utf8");
+  if (!pagina.includes("Content-Security-Policy")) {
+    const huellas = [...pagina.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => "'sha256-" + createHash("sha256").update(m[1]).digest("base64") + "'");
+    const NUBE = "vggkrdvyakxxkdvmqoif.supabase.co";
+    const reglas = [
+      "default-src 'self'",
+      "script-src 'self' " + huellas.join(" "),
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "font-src 'self' data:",
+      `connect-src 'self' https://${NUBE} wss://${NUBE} https://api.github.com https://raw.githubusercontent.com`,
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "media-src 'self' data: blob:",
+      "frame-src 'self' blob:",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "form-action 'self'",
+    ].join("; ");
+    const marca = '<meta charset="utf-8">';
+    if (!pagina.includes(marca) || !huellas.length) throw new Error("No se pudo poner la barrera de contenido en index.html");
+    pagina = pagina.replace(marca, marca + '\n  <meta http-equiv="Content-Security-Policy" content="' + reglas + '">');
+    writeFileSync(ruta, pagina);
+  }
+}
+
 function archivos(carpeta) {
   return readdirSync(carpeta).flatMap((n) => {
     const ruta = join(carpeta, n);

@@ -1,6 +1,6 @@
 {
   "name": "atencion-ciudadana-light",
-  "version": "2.1.0-light.7",
+  "version": "2.1.0-light.8",
   "description": "Atención Ciudadana · versión light: página fija con asistente de trámites, publicada desde GitHub",
   "private": true,
   "type": "module",

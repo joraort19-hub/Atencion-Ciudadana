@@ -72,7 +72,8 @@ class Resguardo extends Component<{ children: ReactNode }, { falla: boolean }> {
   }
 }
 
-createRoot(document.getElementById("raiz")!).render(
+// Dentro del marco de otra página no se arranca nada (ver index.html).
+if (!document.documentElement.hasAttribute("data-enmarcada")) createRoot(document.getElementById("raiz")!).render(
   <StrictMode>
     <Resguardo>
     <HashRouter>

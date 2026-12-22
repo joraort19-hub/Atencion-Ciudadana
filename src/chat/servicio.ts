@@ -2,6 +2,7 @@
 /** Todo lo que el chat interno le pide al servicio: cuentas, conversaciones, mensajes y archivos. */
 import { createClient, type RealtimeChannel, type Session } from "@supabase/supabase-js";
 import { LLAVE_PUBLICA, LLAVE_SESION, PESO_MAXIMO, SERVICIO, TIPOS } from "./config";
+import { sobreCodigo, type Reto, type RetoResuelto } from "./robot";
 
 export const nube = createClient(SERVICIO, LLAVE_PUBLICA, { auth: { storageKey: LLAVE_SESION, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
 
@@ -30,6 +31,13 @@ export function enClaro(e: unknown): string {
   if (/Failed to fetch|NetworkError|network|Load failed/i.test(m)) return "No hay conexión con el chat. Revise su internet.";
   if (/persona_no_disponible/.test(m)) return "Esa persona ya no está disponible en el chat.";
   if (/debe_quedar_un_administrador/.test(m)) return "Debe quedar al menos un administrador.";
+  if (/Database error saving new user|unexpected_failure/i.test(m + c)) return "No se pudo crear la cuenta. Revise el código de invitación (se lo da el administrador) y vuelva a marcar «No soy un robot».";
+  const rechazo = /adjunto_(rechazado|retirado):(.*)/.exec(m);
+  if (rechazo) return (rechazo[1] === "rechazado" ? "No se envió: el archivo " : "Este archivo se retiró porque ") + (rechazo[2] || "no pasó la revisión de seguridad") + "." + (rechazo[1] === "rechazado" ? " Si es un documento de confianza, guárdelo de nuevo como PDF sencillo (Imprimir › Guardar como PDF) y envíe ese." : "");
+  if (/revision_no_disponible/.test(m)) return "No se pudo revisar el archivo en este momento, así que no se envió. Intente de nuevo en un minuto.";
+  if (/cupo_de_archivos/.test(m)) return "No se pudo subir el archivo: llegó al límite de un día (40 archivos o 60 MB por persona) o el espacio del chat está lleno. Avise al administrador.";
+  if (/tope_por_minuto/.test(m)) return "Va muy rápido: espere un minuto antes de enviar más mensajes.";
+  if (/tope_por_dia/.test(m)) return "Llegó al límite de mensajes de un día. Mañana podrá seguir.";
   if (/clave_corta/.test(m)) return "La contraseña temporal debe tener entre 10 y 72 letras o números.";
   if (/mime|not allowed|invalid_mime_type/i.test(m)) return "Ese tipo de archivo no se acepta. Use PDF, Word (.docx) o Excel (.xlsx).";
   if (/size|too large|exceeded/i.test(m)) return "El archivo pesa más de 10 MB.";
@@ -38,13 +46,24 @@ export function enClaro(e: unknown): string {
 }
 function exigir<T>(r: { data: T; error: unknown }): NonNullable<T> { if (r.error) throw r.error; return r.data as NonNullable<T>; }
 
+interface Revision { estado: "limpio" | "rechazado"; motivo: string | null }
+/** Pide al servidor que abra y revise un adjunto. Contesta «limpio» o «rechazado» con el motivo. */
+async function revisarAdjunto(ruta: string): Promise<Revision> {
+  const { data, error } = await nube.functions.invoke("revisar-adjunto", { body: { ruta } });
+  const d = data as Partial<Revision> | null;
+  if (error || (d?.estado !== "limpio" && d?.estado !== "rechazado")) throw error ?? new Error("revision_no_disponible");
+  return { estado: d.estado, motivo: d.motivo ?? null };
+}
+
 export const cuentas = {
   async sesion() { return (await nube.auth.getSession()).data.session; },
   alCambiar(f: (s: Session | null) => void) { const { data } = nube.auth.onAuthStateChange((_e, s) => f(s)); return () => data.subscription.unsubscribe(); },
   async entrar(correo: string, clave: string) { const { error } = await nube.auth.signInWithPassword({ email: correo.trim().toLowerCase(), password: clave }); if (error) throw error; },
   /** Crea la cuenta; nace «pendiente» y no entra al chat hasta que el administrador la aprueba. */
-  async registrar(d: { correo: string; clave: string; nombre: string; area_id: number | null; puesto: string }): Promise<"dentro" | "confirmar"> {
-    const { data: r, error } = await nube.auth.signUp({ email: d.correo.trim().toLowerCase(), password: d.clave, options: { data: { nombre: d.nombre.trim(), area_id: d.area_id, puesto: d.puesto.trim() } } });
+  /** Pide al servidor el reto de «No soy un robot» (vale diez minutos). */
+  async reto() { return exigir(await nube.rpc("pedir_reto")) as Reto; },
+  async registrar(d: { correo: string; clave: string; nombre: string; area_id: number | null; puesto: string; reto: RetoResuelto; codigo: string }): Promise<"dentro" | "confirmar"> {
+    const { data: r, error } = await nube.auth.signUp({ email: d.correo.trim().toLowerCase(), password: d.clave, options: { data: { nombre: d.nombre.trim(), area_id: d.area_id, puesto: d.puesto.trim(), reto: d.reto, codigo: sobreCodigo(d.reto, d.codigo) } } });
     if (error) throw error;
     if (r.user && !r.user.identities?.length) throw new Error("user_already_exists");
     return r.session ? "dentro" : "confirmar";
@@ -74,7 +93,12 @@ export const chat = {
       if (m.archivo.size > PESO_MAXIMO || m.archivo.size < 1) throw new Error("size exceeded");
       const limpio = m.archivo.name.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.() -]+/g, "_").slice(-100);
       const ruta = `${m.conversacion_id}/${crypto.randomUUID()}/${limpio}`;
-      exigir(await nube.storage.from("adjuntos").upload(ruta, m.archivo, { contentType: tipo, upsert: false }));
+      const subida = await nube.storage.from("adjuntos").upload(ruta, m.archivo, { contentType: tipo, upsert: false });
+      if (subida.error) throw /row-level security|Unauthorized|403/i.test(String(subida.error.message)) ? new Error("cupo_de_archivos") : subida.error;
+      // Ningún archivo llega a la conversación sin pasar la revisión del servidor; lo rechazado se borra allá.
+      let visto: Revision;
+      try { visto = await revisarAdjunto(ruta); } catch { void nube.storage.from("adjuntos").remove([ruta]); throw new Error("revision_no_disponible"); }
+      if (visto.estado !== "limpio") throw new Error("adjunto_rechazado:" + (visto.motivo ?? ""));
       adjunto = { adj_ruta: ruta, adj_nombre: m.archivo.name.slice(-160), adj_tamano: m.archivo.size, adj_clase: m.clase ?? "documento" };
     }
     const r = await nube.from("mensajes").insert({ conversacion_id: m.conversacion_id, texto: (m.texto ?? "").trim(), tramite_id: m.tramite_id ?? null, ...adjunto }).select().single();
@@ -86,7 +110,17 @@ export const chat = {
     if (m.adj_ruta) await nube.storage.from("adjuntos").remove([m.adj_ruta]);
   },
   /** Enlace temporal (2 minutos) para abrir un archivo adjunto. */
-  async enlaceDeAdjunto(m: Mensaje) { return exigir(await nube.storage.from("adjuntos").createSignedUrl(m.adj_ruta!, 120, { download: m.adj_nombre ?? true })).signedUrl; },
+  async enlaceDeAdjunto(m: Mensaje) {
+    const firmar = () => nube.storage.from("adjuntos").createSignedUrl(m.adj_ruta!, 120, { download: m.adj_nombre ?? true });
+    let r = await firmar();
+    if (r.error) { // un archivo de antes de que existiera la revisión: se revisa ahora, al primer intento de bajarlo
+      let visto: Revision;
+      try { visto = await revisarAdjunto(m.adj_ruta!); } catch { throw new Error("revision_no_disponible"); }
+      if (visto.estado !== "limpio") throw new Error("adjunto_retirado:" + (visto.motivo ?? ""));
+      r = await firmar();
+    }
+    return exigir(r).signedUrl;
+  },
   async marcarLeido(conv: string, hasta: number) { await nube.rpc("marcar_leido", { conv, hasta }); },
   async misEnterados(ids: number[]) { return ids.length ? (exigir(await nube.from("enterados").select("mensaje_id,usuario_id").in("mensaje_id", ids)) as { mensaje_id: number; usuario_id: string }[]) : []; },
   async enterado(mensaje: number) { const r = await nube.from("enterados").insert({ mensaje_id: mensaje }); if (r.error && r.error.code !== "23505") throw r.error; },
@@ -104,4 +138,7 @@ export const admin = {
   async cambiar(id: string, cambio: Partial<Pick<Perfil, "estado" | "rol" | "area_id" | "nombre" | "puesto">>) { exigir(await nube.from("perfiles").update(cambio).eq("id", id).select("id").single()); },
   async eliminar(id: string) { exigir(await nube.rpc("admin_eliminar", { persona: id })); },
   async claveTemporal(id: string, clave: string) { exigir(await nube.rpc("admin_clave_temporal", { persona: id, clave })); },
+  /** El código que debe escribir quien pide una cuenta. */
+  async invitacion() { return exigir(await nube.rpc("admin_invitacion")) as string; },
+  async invitacionNueva() { return exigir(await nube.rpc("admin_invitacion_nueva")) as string; },
 };
