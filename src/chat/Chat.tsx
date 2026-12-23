@@ -50,8 +50,8 @@ const AYUDA_AVISOS = {
   sin: "Este navegador no tiene notificaciones. Use Chrome, Edge, Firefox o Safari actualizados.",
   instalar: "En iPhone y iPad: toque Compartir, «Agregar a inicio», abra la página desde ese icono y actívelas ahí.",
   bloqueado: "Están bloqueadas para esta página. Permítalas en los ajustes del navegador (el candado junto a la dirección) y recargue.",
-  apagado: "Los mensajes nuevos llegarán a la bandeja de este equipo, aunque la página esté cerrada.",
-  encendido: "Activadas: los mensajes nuevos llegan a la bandeja de este equipo.",
+  apagado: "Llegarán a la bandeja de este equipo, aunque la página esté cerrada: mensajes directos, avisos generales, el canal General y el de su área.",
+  encendido: "Activadas. Llegan a la bandeja: mensajes directos, avisos generales, el canal General y el de su área.",
 } as const;
 
 function NotificacionesDelDispositivo() {
@@ -392,6 +392,7 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
   const [error, setError] = useState("");
   const [conectado, setConectado] = useState(false);
   const abiertaRef = useRef<string | null>(null); abiertaRef.current = abierta;
+  const convsRef = useRef<Conversacion[]>([]); convsRef.current = convs;
   const fondo = useRef<HTMLDivElement>(null);
   const campoArchivo = useRef<HTMLInputElement>(null);
   const esAdmin = yo.rol === "admin";
@@ -427,7 +428,10 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
       }
       if (m.autor !== yo.id && (m.conversacion_id !== abiertaRef.current || document.visibilityState !== "visible")) {
         // Con las notificaciones encendidas, el tono del equipo ya lo pone la notificación misma.
-        if (!(avisosEncendidos() && sonidoElegido() === "equipo")) sonar();
+        // Los canales de otras áreas no mandan avisos a la bandeja (la misma regla que aplica el servidor).
+        const c = convsRef.current.find((x) => x.id === m.conversacion_id);
+        const leToca = c?.tipo !== "canal" || c.area_id === null || c.area_id === yo.area_id;
+        if (sonidoElegido() !== "equipo" || (leToca && !avisosEncendidos())) sonar();
       }
       cargarListaPronto();
     }, (id) => { setMensajes((v) => v.filter((x) => x.id !== id)); cargarListaPronto(); }, () => { setConectado(true); void cargarLista(); });
@@ -435,7 +439,7 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
     const reloj = window.setInterval(() => void cargarLista(), 45_000);
     document.addEventListener("visibilitychange", alVolver); window.addEventListener("online", alVolver);
     return () => { dejar(); window.clearInterval(reloj); document.removeEventListener("visibilitychange", alVolver); window.removeEventListener("online", alVolver); };
-  }, [cargarLista, cargarListaPronto, cargarHilo, yo.id]);
+  }, [cargarLista, cargarListaPronto, cargarHilo, yo.id, yo.area_id]);
 
   const abrir = (id: string | null) => {
     setAbierta(id); setMensajes([]); setEnterados([]); setError(""); setTexto(""); setArchivo(null); setEsFormato(false);
