@@ -46,6 +46,9 @@ async function avisoDelEquipo(): Promise<boolean> {
   try { new Notification("Chat interno", opciones); return true; } catch { return false; }
 }
 
+/** ¿La página puede sonar ahora mismo? (los navegadores callan a las páginas que nadie ha tocado). */
+export const puedeSonar = (): boolean => sonidoElegido() !== "equipo" && audio?.state === "running";
+
 export function sonar(cual: Sonido = sonidoElegido()): void {
   // Si el equipo no deja (permiso retirado, navegador sin avisos), suena la burbuja para no perder el aviso.
   if (cual === "equipo") { void avisoDelEquipo().then((ok) => { if (!ok) sonar("burbuja"); }); return; }

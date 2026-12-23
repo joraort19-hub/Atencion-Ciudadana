@@ -89,12 +89,41 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("message", (e) => { if (e.data && e.data.tipo === "activar") self.skipWaiting(); });
 
-// Al tocar el aviso de «mensaje nuevo» del chat interno: se trae al frente la página ya abierta o se abre el chat.
+// ---- notificaciones del chat interno (Web Push): llegan a la bandeja aunque la página esté cerrada.
+// Pregunta a las ventanas abiertas por una conversación; las que no son el chat no contestan.
+function preguntarAlChat(conv) {
+  return self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((ventanas) => Promise.all(ventanas.map((v) => new Promise((si) => {
+    const via = new MessageChannel(); const tope = setTimeout(() => si(null), 400);
+    via.port1.onmessage = (e) => { clearTimeout(tope); si({ ventana: v, viendo: e.data.viendo, suena: e.data.suena }); };
+    v.postMessage({ tipo: "chat-pregunta", conv }, [via.port2]);
+  })))).then((r) => r.filter(Boolean));
+}
+self.addEventListener("push", (e) => {
+  let d = {}; try { d = e.data.json(); } catch (x) { /* aviso sin datos */ }
+  const conv = typeof d.e === "string" ? d.e : "";
+  e.waitUntil((async () => {
+    const r = conv ? await preguntarAlChat(conv) : [];
+    const viendo = r.some((x) => x.viendo);
+    if (viendo) {
+      // Ya la está leyendo. Safari retira el permiso si un aviso no se muestra: ahí se muestra callado y se quita.
+      const s = await self.registration.pushManager.getSubscription().catch(() => null);
+      if (!s || !/push\\.apple\\.com/.test(s.endpoint)) return;
+    }
+    const callado = viendo || r.some((x) => x.suena);
+    await self.registration.showNotification(String(d.t || "Chat interno"), {
+      body: String(d.c || "Tiene un mensaje nuevo."), tag: "ac-chat-" + (conv || "general"), renotify: !callado, silent: callado,
+      icon: "static/iconos/icono-192.png", lang: "es-MX", timestamp: Date.now(), data: { conv } });
+    if (viendo) (await self.registration.getNotifications({ tag: "ac-chat-" + conv })).forEach((n) => n.close());
+  })());
+});
+// Al tocarla: se trae al frente el chat ya abierto, en esa conversación, o se abre uno nuevo.
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((abiertas) => {
-    const una = abiertas.find((c) => c.url.includes("#/chat")) || abiertas[0];
-    return una ? una.focus() : self.clients.openWindow(self.registration.scope + "#/chat");
+  const conv = (e.notification.data && e.notification.data.conv) || "";
+  e.waitUntil(preguntarAlChat(conv || "chat").then((r) => {
+    if (!r.length) return self.clients.openWindow(self.registration.scope + "#/chat" + (conv ? "?abrir=" + encodeURIComponent(conv) : ""));
+    if (conv) r[0].ventana.postMessage({ tipo: "chat-abrir", conv });
+    return r[0].ventana.focus();
   }));
 });
 

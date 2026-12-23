@@ -155,3 +155,17 @@ html[data-tema="contraste"] .chat-fila.actual { outline: 2px solid #000; }
 .chat-invitacion > div:first-child { display: grid; gap: 2px; flex: 1 1 220px; min-width: 0; }
 .chat-invitacion small { color: var(--tinta-suave); font-size: 0.86rem; }
 .chat-invitacion code { padding: var(--e-2) var(--e-3); border: 1px dashed var(--acento); border-radius: var(--radio-1); background: var(--papel); color: var(--tinta); font-size: 1.15rem; font-weight: 700; letter-spacing: 0.12em; user-select: all; }
+
+/* ---- notificaciones del dispositivo */
+.chat-avisos { display: grid; gap: var(--e-1); margin: 0 0 var(--e-3); padding: 0 0 var(--e-3); border-bottom: 1px solid var(--linea); }
+.chat-avisos > button { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--tinta); font: inherit; text-align: left; cursor: pointer; }
+.chat-avisos > button:disabled { cursor: default; }
+.chat-avisos small, .chat-invitar small { color: var(--tinta-suave); font-size: 0.82rem; line-height: 1.4; }
+.chat-palanca { position: relative; flex: none; width: 46px; height: 26px; border: 2px solid var(--borde-campo); border-radius: var(--pildora); background: var(--papel); }
+.chat-palanca::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--borde-campo); transition: transform 0.15s; }
+[aria-checked="true"] > .chat-palanca { border-color: var(--acento); background: var(--acento); }
+[aria-checked="true"] > .chat-palanca::after { background: var(--sobre-acento); transform: translateX(20px); }
+.chat-avisos > button:disabled > .chat-palanca { opacity: 0.5; }
+.chat-invitar { display: grid; gap: var(--e-2); margin: var(--e-2) 0 var(--e-3); padding: var(--e-3); border: 1px solid var(--borde); border-radius: var(--radio-1); background: var(--superficie); }
+.chat-invitar > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2) var(--e-3); }
+@media (prefers-reduced-motion: reduce) { .chat-palanca::after { transition: none; } }

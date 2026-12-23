@@ -38,6 +38,7 @@ export function enClaro(e: unknown): string {
   if (/cupo_de_archivos/.test(m)) return "No se pudo subir el archivo: llegó al límite de un día (40 archivos o 60 MB por persona) o el espacio del chat está lleno. Avise al administrador.";
   if (/tope_por_minuto/.test(m)) return "Va muy rápido: espere un minuto antes de enviar más mensajes.";
   if (/tope_por_dia/.test(m)) return "Llegó al límite de mensajes de un día. Mañana podrá seguir.";
+  if (/avisos_|dispositivo_no_valido|push service|Registration failed|AbortError/i.test(m + String((e as { name?: string })?.name ?? ""))) return "No se pudieron activar las notificaciones en este dispositivo. Revise su internet y pruebe otra vez; si sigue igual, use Chrome, Edge, Firefox o Safari.";
   if (/clave_corta/.test(m)) return "La contraseña temporal debe tener entre 10 y 72 letras o números.";
   if (/mime|not allowed|invalid_mime_type/i.test(m)) return "Ese tipo de archivo no se acepta. Use PDF, Word (.docx) o Excel (.xlsx).";
   if (/size|too large|exceeded/i.test(m)) return "El archivo pesa más de 10 MB.";

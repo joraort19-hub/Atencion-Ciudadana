@@ -15,7 +15,8 @@ import { useDatos } from "../servicios/datos";
 import { enlaceDeFormato, enlaceDeTramite } from "../utiles/formato";
 import { HOJAS, useHojas } from "../utiles/texto";
 import { PESO_MAXIMO, TIPOS } from "./config";
-import { SONIDOS, elegirSonido, permisoDelEquipo, sonar, sonidoElegido, type Sonido } from "./sonidos";
+import { SONIDOS, elegirSonido, permisoDelEquipo, puedeSonar, sonar, sonidoElegido, type Sonido } from "./sonidos";
+import { apagarAvisos, atenderAvisos, avisosEncendidos, encenderAvisos, revisarAvisos, salirDelChat, useAvisos } from "./avisos";
 import { limpiarCodigo, resolver, type RetoResuelto } from "./robot";
 import { admin, chat, cuentas, enClaro, type Area, type Conversacion, type Mensaje, type Perfil, type Session } from "./servicio";
 import "./chat.css";
@@ -32,8 +33,58 @@ const peso = (b: number) => b < 1024 * 1024 ? Math.max(1, Math.round(b / 1024)) 
 const iniciales = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 const sinAcentos = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+/** Encender o apagar las notificaciones de este dispositivo. */
+function useInterruptor() {
+  const estado = useAvisos();
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState("");
+  const cambiar = async () => {
+    setOcupado(true); setError("");
+    try { await (estado === "encendido" ? apagarAvisos() : encenderAvisos()); } catch (x) { setError(enClaro(x)); }
+    setOcupado(false);
+  };
+  return { estado, ocupado, error, cambiar };
+}
+const AYUDA_AVISOS = {
+  viendo: "Comprobando este dispositivo…",
+  sin: "Este navegador no tiene notificaciones. Use Chrome, Edge, Firefox o Safari actualizados.",
+  instalar: "En iPhone y iPad: toque Compartir, «Agregar a inicio», abra la página desde ese icono y actívelas ahí.",
+  bloqueado: "Están bloqueadas para esta página. Permítalas en los ajustes del navegador (el candado junto a la dirección) y recargue.",
+  apagado: "Los mensajes nuevos llegarán a la bandeja de este equipo, aunque la página esté cerrada.",
+  encendido: "Activadas: los mensajes nuevos llegan a la bandeja de este equipo.",
+} as const;
+
+function NotificacionesDelDispositivo() {
+  const { estado, ocupado, error, cambiar } = useInterruptor();
+  return (
+    <div className="chat-avisos">
+      <button type="button" role="switch" aria-checked={estado === "encendido"} disabled={ocupado || (estado !== "apagado" && estado !== "encendido")} onClick={() => void cambiar()}>
+        <strong>Notificaciones del dispositivo</strong><span className="chat-palanca" aria-hidden="true" />
+      </button>
+      <small role="status">{error || (ocupado ? "Un momento…" : AYUDA_AVISOS[estado])}</small>
+    </div>
+  );
+}
+
+/** La invitación en la lista, mientras este dispositivo no las tenga activas. */
+function InvitarAvisos() {
+  const { estado, ocupado, error, cambiar } = useInterruptor();
+  const [visto, setVisto] = useState(() => { try { return localStorage.getItem("ac-chat-avisos-visto") === "si"; } catch { return false; } });
+  if (visto || (estado !== "apagado" && estado !== "instalar")) return null;
+  return (
+    <section className="chat-invitar" aria-label="Notificaciones del dispositivo">
+      <strong>Reciba los mensajes en este dispositivo</strong>
+      <small role="status">{error || AYUDA_AVISOS[estado]}</small>
+      <div>
+        {estado === "apagado" ? <button type="button" className="boton" disabled={ocupado} onClick={() => void cambiar()}>{ocupado ? "Un momento…" : "Activar notificaciones"}</button> : null}
+        <button type="button" className="chat-enlace" onClick={() => { setVisto(true); try { localStorage.setItem("ac-chat-avisos-visto", "si"); } catch { /* sin almacén */ } }}>Ahora no</button>
+      </div>
+    </section>
+  );
+}
+
 /** El botón de la barra para elegir el sonido de alerta. En el chat ocupa el lugar de la lectura en voz alta. */
-function SonidoDeAlerta() {
+function SonidoDeAlerta({ conCuenta }: { conCuenta: boolean }) {
   const [abierto, setAbierto] = useState(false);
   const [elegido, setElegido] = useState<Sonido>(sonidoElegido);
   const [nota, setNota] = useState("");
@@ -57,9 +108,10 @@ function SonidoDeAlerta() {
   return (
     <div className="selector-tema selector-sonido" ref={caja}>
       <button type="button" ref={boton} className="tema-boton boton-letra boton-voz-barra" aria-haspopup="dialog" aria-expanded={abierto} onClick={() => setAbierto(!abierto)}
-        aria-label="Sonido de alerta del chat" title="Sonido de alerta"><Icono nombre="campana" tam={18} /></button>
+        aria-label="Notificaciones y sonido de alerta del chat" title="Notificaciones y sonido"><Icono nombre="campana" tam={18} /></button>
       {abierto ? (
-        <div className="tema-panel chat-sonidos" role="dialog" aria-label="Sonido de alerta">
+        <div className="tema-panel chat-sonidos" role="dialog" aria-label="Notificaciones y sonido de alerta">
+          {conCuenta ? <NotificacionesDelDispositivo /> : null}
           <p className="tema-panel-titulo">Sonido de alerta</p>
           <p className="chat-nota">Suena cuando llega un mensaje. Toque uno para oírlo y dejarlo elegido.</p>
           <div role="radiogroup" aria-label="Sonido de alerta">
@@ -184,7 +236,7 @@ function Espera({ perfil, alRevisar }: { perfil: Perfil | null; alRevisar(): voi
         <p>{suspendida ? "El administrador suspendió esta cuenta. Si cree que es un error, comuníquese con él."
           : `${perfil?.nombre ?? "Su solicitud"}: el administrador debe aprobarla antes de que pueda leer o escribir. No necesita hacer nada más.`}</p>
         <p className="chat-acciones">{suspendida ? null : <button className="boton" type="button" onClick={alRevisar}><Icono nombre="actualizar" tam={18} />Revisar de nuevo</button>}
-          <button className="boton boton-claro" type="button" onClick={() => void cuentas.salir()}>Cerrar sesión</button></p>
+          <button className="boton boton-claro" type="button" onClick={() => void salirDelChat(cuentas.salir)}>Cerrar sesión</button></p>
       </section>
     </main>
   );
@@ -373,7 +425,10 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
         setMensajes((v) => (v.some((x) => x.id === m.id) ? v : [...v, m])); alFondo();
         if (document.visibilityState === "visible") void chat.marcarLeido(m.conversacion_id, m.id);
       }
-      if (m.autor !== yo.id && (m.conversacion_id !== abiertaRef.current || document.visibilityState !== "visible")) sonar();
+      if (m.autor !== yo.id && (m.conversacion_id !== abiertaRef.current || document.visibilityState !== "visible")) {
+        // Con las notificaciones encendidas, el tono del equipo ya lo pone la notificación misma.
+        if (!(avisosEncendidos() && sonidoElegido() === "equipo")) sonar();
+      }
       cargarListaPronto();
     }, (id) => { setMensajes((v) => v.filter((x) => x.id !== id)); cargarListaPronto(); }, () => { setConectado(true); void cargarLista(); });
     const alVolver = () => { if (document.visibilityState === "visible") { void cargarLista(); const a = abiertaRef.current; if (a && a !== PERSONAL) void cargarHilo(a); } };
@@ -387,6 +442,15 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
     abiertaRef.current = id;
     if (id && id !== PERSONAL) void cargarHilo(id);
   };
+  const abrirRef = useRef(abrir); abrirRef.current = abrir;
+  useEffect(() => { void revisarAvisos(); }, [yo.id]);
+  useEffect(() => {
+    const viendo = (c: string) => c === abiertaRef.current && document.visibilityState === "visible";
+    return atenderAvisos(viendo, (c) => !viendo(c) && puedeSonar(), (c) => { if (c !== abiertaRef.current) abrirRef.current(c); });
+  }, []);
+  // Al tocar una notificación con la página cerrada, se llega con la conversación en la dirección.
+  const pedida = parametros.get("abrir");
+  useEffect(() => { if (pedida && convs.some((c) => c.id === pedida)) { abrirRef.current(pedida); setParametros({}, { replace: true }); } }, [pedida, convs, setParametros]);
   const sinLeerTotal = convs.reduce((s, c) => s + Number(c.sin_leer || 0), 0);
   useEffect(() => { document.title = (sinLeerTotal ? `(${sinLeerTotal}) ` : "") + "Chat interno — Atención Ciudadana"; }, [sinLeerTotal]);
 
@@ -513,6 +577,7 @@ function Sala({ yo, areas }: { yo: Perfil; areas: Area[] }) {
     <main className={"chat-sala" + (abierta ? " con-hilo" : "")}>
       <aside className="chat-lista" aria-label="Conversaciones">
         <div className="chat-buscar"><Icono nombre="buscar" tam={18} /><input value={filtro} onChange={(e) => setFiltro(e.target.value)} placeholder="Buscar área o persona" aria-label="Buscar área o persona" /></div>
+        <InvitarAvisos />
         {!conectado ? <p className="chat-nota chat-conectando">Conectando…</p> : null}
         {esAdmin ? <button type="button" className={"chat-fila chat-fila-admin" + (abierta === PERSONAL ? " actual" : "")} onClick={() => abrir(PERSONAL)}>
           <span className="chat-inicial canal" aria-hidden="true"><Icono nombre="personas" tam={18} /></span><span className="chat-fila-texto"><b>Personal</b><small>{porAprobar ? `${porAprobar} por aprobar` : "Cuentas del chat"}</small></span>
@@ -599,11 +664,11 @@ export function Chat() {
   const enlaces: EnlaceMenu[] = [
     { a: "/ventanilla", texto: "Ventanilla", icono: "teclado" },
     { a: "/", texto: "Vista ciudadana", icono: "personas" },
-    ...(sesion ? [{ texto: "Mi cuenta", icono: "documento", accion: () => setCuenta(true) }, { texto: "Cerrar sesión", icono: "cerrar", accion: () => void cuentas.salir() }] : []),
+    ...(sesion ? [{ texto: "Mi cuenta", icono: "documento", accion: () => setCuenta(true) }, { texto: "Cerrar sesión", icono: "cerrar", accion: () => void salirDelChat(cuentas.salir) }] : []),
   ];
   return (
     <>
-      <Encabezado sistema="Chat interno" inicio="/chat" ventanilla enlaces={enlaces} enLugarDeVoz={<SonidoDeAlerta />}
+      <Encabezado sistema="Chat interno" inicio="/chat" ventanilla enlaces={enlaces} enLugarDeVoz={<SonidoDeAlerta conCuenta={perfil?.estado === "aprobado"} />}
         extra={perfil?.estado === "aprobado" ? <span className="barra-sesion" title="Su cuenta del chat">{perfil.nombre}</span> : null} />
       <div className="franja" />
       {falla && !perfil ? <main className="chat-entrada"><section className="chat-tarjeta"><h1>Chat interno</h1><Aviso texto={falla} /><p className="chat-acciones"><button className="boton" type="button" onClick={() => window.location.reload()}>Volver a intentar</button></p></section></main>
